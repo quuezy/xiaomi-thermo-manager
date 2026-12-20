@@ -1,4 +1,5 @@
 """In-memory stand-in for a connected bleak client, recording every write."""
+
 from __future__ import annotations
 
 import asyncio
@@ -50,7 +51,7 @@ class FakeGattClient:
     writes: list[tuple[str, str, bool]] = field(default_factory=list)
     handlers: dict[str, NotificationHandler] = field(default_factory=dict)
 
-    async def write_gatt_char(self, uuid: str, data: bytes | bytearray, response: bool = False) -> None:
+    async def write_gatt_char(self, uuid: str, data: bytes | bytearray, *, response: bool = False) -> None:
         payload = bytes(data)
         self.writes.append((uuid, payload.hex(), response))
         loop = asyncio.get_running_loop()

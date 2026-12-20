@@ -97,7 +97,9 @@ class DeviceCache:
 seen_devices = DeviceCache()
 
 
-def scan_result_from(device: BLEDevice, advertisement: AdvertisementData, previous: ScanResult | None) -> ScanResult | None:
+def scan_result_from(
+    device: BLEDevice, advertisement: AdvertisementData, previous: ScanResult | None
+) -> ScanResult | None:
     name = advertisement.local_name or device.name or ""
     kinds = advert_kinds(advertisement)
     if not (name.startswith(THERMOMETER_NAME_PREFIXES) or kinds):

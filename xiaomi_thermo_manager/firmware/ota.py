@@ -1,4 +1,5 @@
 """Telink over-the-air update: 16-byte blocks, each framed as <index LE16> <data> <CRC-16/MODBUS LE16>."""
+
 from __future__ import annotations
 
 import asyncio
@@ -7,7 +8,11 @@ import time
 
 from xiaomi_thermo_manager.activity_log import log
 from xiaomi_thermo_manager.bluetooth.gatt import GattClient, has_service, write_characteristic
-from xiaomi_thermo_manager.bluetooth.uuids import MI_CONNECTION_SPEED_CHARACTERISTIC, MI_SERVICE, TELINK_OTA_CHARACTERISTIC
+from xiaomi_thermo_manager.bluetooth.uuids import (
+    MI_CONNECTION_SPEED_CHARACTERISTIC,
+    MI_SERVICE,
+    TELINK_OTA_CHARACTERISTIC,
+)
 from xiaomi_thermo_manager.firmware.telink_image import crc16_modbus
 
 BLOCK_BYTES = 16
@@ -38,7 +43,7 @@ def pad_to_blocks(image: bytes) -> bytes:
 
 
 def build_block(index: int, image: bytes) -> bytes:
-    framed = struct.pack(UINT16_LE, index) + image[index * BLOCK_BYTES:(index + 1) * BLOCK_BYTES]
+    framed = struct.pack(UINT16_LE, index) + image[index * BLOCK_BYTES : (index + 1) * BLOCK_BYTES]
     return framed + struct.pack(UINT16_LE, crc16_modbus(framed))
 
 
@@ -73,8 +78,10 @@ async def run_ota(client: GattClient, image: bytes) -> None:
             done = index + 1
             log(f"  OTA {done}/{block_count} ({PERCENT * done // block_count}%) {time.time() - started_at:.0f}s")
     await write_characteristic(client, TELINK_OTA_CHARACTERISTIC, build_end_command(block_count - 1))
-    log(f"  OTA sent {block_count} blocks in {time.time() - started_at:.0f}s, "
-        "waiting for device to verify and reboot itself...")
+    log(
+        f"  OTA sent {block_count} blocks in {time.time() - started_at:.0f}s, "
+        "waiting for device to verify and reboot itself..."
+    )
     await wait_for_self_reboot(client)
 
 

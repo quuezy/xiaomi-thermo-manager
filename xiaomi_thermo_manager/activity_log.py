@@ -1,4 +1,5 @@
 """Progress log shared by every operation; the terminal app redirects it into its log pane."""
+
 import time
 from collections.abc import Callable
 

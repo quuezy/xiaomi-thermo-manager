@@ -1,4 +1,5 @@
 """Append-only event history (devices.jsonl). Never put PINs, tokens or bindkeys in here."""
+
 from __future__ import annotations
 
 import json
@@ -32,6 +33,7 @@ def read_events() -> list[dict[str, object]]:
 def finished_stage_one(address: str, mac: str | None) -> bool:
     """Stage 1 (signed original 0159c) leaves the device on stock firmware, so only the history tells us."""
     return any(
-        event.get("event") == EVENT_STAGE1_DONE and (event.get("address") == address or (mac and event.get("mac") == mac))
+        event.get("event") == EVENT_STAGE1_DONE
+        and (event.get("address") == address or (mac and event.get("mac") == mac))
         for event in read_events()
     )

@@ -1,4 +1,5 @@
 """Run one action on many of the user's thermometers: scan, connect one by one, unlock PIN, act, disconnect."""
+
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable
@@ -11,9 +12,15 @@ from xiaomi_thermo_manager.activity_log import log
 from xiaomi_thermo_manager.bluetooth.connection import connect, disconnect_quietly
 from xiaomi_thermo_manager.bluetooth.device_information import DeviceInformation, read_device_information
 from xiaomi_thermo_manager.bluetooth.scanning import scan_for_thermometers
-from xiaomi_thermo_manager.host_system import HostSystem, current_host_system
-from xiaomi_thermo_manager.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, is_owned, load_owned_devices, remember_firmware
+from xiaomi_thermo_manager.fleet.registry import (
+    FIRMWARE_PVVX,
+    FIRMWARE_XIAOMI,
+    is_owned,
+    load_owned_devices,
+    remember_firmware,
+)
 from xiaomi_thermo_manager.fleet.selection import select_by_name
+from xiaomi_thermo_manager.host_system import HostSystem, current_host_system
 from xiaomi_thermo_manager.pvvx.commands import Command, command_only, send_command
 from xiaomi_thermo_manager.pvvx.config import read_config
 from xiaomi_thermo_manager.pvvx.pin import PinStatus, PinVault
@@ -23,7 +30,7 @@ PAIRING_WAIT_SECONDS = 90.0
 PAIRING_INSTRUCTIONS = {
     HostSystem.MACOS: "when macOS asks for a pairing code, type this thermometer's PIN",
     HostSystem.WINDOWS: "Windows does not ask by itself: pair it first in Settings > Bluetooth & devices > Add device "
-                        "and type its PIN",
+    "and type its PIN",
     HostSystem.LINUX: "type its PIN when the system asks; without a desktop pair it first (bluetoothctl, pair <MAC>)",
 }
 PIN_GUARDED_STATUSES = (PinStatus.ENABLED, PinStatus.UNCONFIRMED)
@@ -65,10 +72,15 @@ async def find_targets(scan_seconds: float, only: str | None = None, skip: str |
     log(f"targets: {', '.join(device.name for device in owned.values())}")
     log(f"scanning {scan_seconds:.0f}s...")
     found = await scan_for_thermometers(scan_seconds)
-    targets = [Target(address, result.name, result.rssi) for address, result in found.items() if is_owned(address, owned)]
+    targets = [
+        Target(address, result.name, result.rssi) for address, result in found.items() if is_owned(address, owned)
+    ]
     seen = {target.address.upper() for target in targets}
-    missing = [device.name for device in owned.values()
-               if device.address.upper() not in seen and (device.mac or "").upper() not in seen]
+    missing = [
+        device.name
+        for device in owned.values()
+        if device.address.upper() not in seen and (device.mac or "").upper() not in seen
+    ]
     if missing:
         log(f"not in range: {', '.join(missing)}")
     return sorted(targets, key=lambda target: -target.rssi)
@@ -84,7 +96,9 @@ def is_pin_protected(address: str) -> bool:
 async def wait_until_paired(client: BleakClient) -> None:
     """The first protected command makes the OS show its pairing dialog; give the user time to type the PIN."""
     log("  PIN protected - " + PAIRING_INSTRUCTIONS[current_host_system()])
-    await send_command(client, command_only(Command.CONFIG), reply_to=Command.CONFIG, timeout_seconds=PAIRING_WAIT_SECONDS)
+    await send_command(
+        client, command_only(Command.CONFIG), reply_to=Command.CONFIG, timeout_seconds=PAIRING_WAIT_SECONDS
+    )
 
 
 async def remember_versions(client: BleakClient, target: Target, information: DeviceInformation) -> None:

@@ -1,4 +1,5 @@
 """Runs `async def` tests in a fresh event loop (no pytest-asyncio dependency needed)."""
+
 from __future__ import annotations
 
 import asyncio

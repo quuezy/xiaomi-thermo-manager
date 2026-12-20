@@ -1,4 +1,5 @@
 """Xiaomi cloud actions of the command line: QR login, list of Mi Home BLE devices, logout."""
+
 from __future__ import annotations
 
 import json
@@ -8,7 +9,7 @@ import webbrowser
 from dataclasses import asdict
 from enum import Enum
 
-from xiaomi_thermo_manager.xiaomi.cloud import QrLoginPrompt, XiaomiCloud
+from xiaomi_thermo_manager.xiaomi.cloud import CloudDevice, QrLoginPrompt, XiaomiCloud
 
 MASK = "***"
 MACOS = "darwin"
@@ -29,20 +30,24 @@ def open_qr(prompt: QrLoginPrompt) -> None:
         webbrowser.open(prompt.image_path.as_uri())
 
 
-def run_cloud_action(action: CloudAction, show_secrets: bool) -> None:
-    if action == CloudAction.LOGIN:
-        XiaomiCloud().login_with_qr(open_qr)
-        print("Logged in, session stored in the keyring.")
-    elif action == CloudAction.LOGOUT:
-        XiaomiCloud.logout()
-        print("logged out")
-    else:
-        devices = XiaomiCloud().ble_devices()
-        for device in devices:
-            fields = asdict(device)
-            if not show_secrets:
-                fields["token"] = MASK if device.token else None
-                fields["bindkey"] = MASK if device.bindkey else None
-            print(json.dumps(fields))
-        if not devices:
-            print("no BLE devices in Mi Home account")
+def run_cloud_action(action: CloudAction, *, show_secrets: bool) -> None:
+    match action:
+        case CloudAction.LOGIN:
+            XiaomiCloud().login_with_qr(open_qr)
+            print("Logged in, session stored in the keyring.")
+        case CloudAction.LOGOUT:
+            XiaomiCloud.logout()
+            print("logged out")
+        case CloudAction.DEVICES:
+            print_devices(XiaomiCloud().ble_devices(), show_secrets=show_secrets)
+
+
+def print_devices(devices: list[CloudDevice], *, show_secrets: bool) -> None:
+    for device in devices:
+        fields = asdict(device)
+        if not show_secrets:
+            fields["token"] = MASK if device.token else None
+            fields["bindkey"] = MASK if device.bindkey else None
+        print(json.dumps(fields))
+    if not devices:
+        print("no BLE devices in Mi Home account")

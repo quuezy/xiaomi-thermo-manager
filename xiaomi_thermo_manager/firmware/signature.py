@@ -4,6 +4,7 @@ Port of getSignFile() from TelinkMiFlasher. The signature file starts with its o
 optional tail lists 16-bit offsets and 32-bit words that patch a padding area so the image's
 running CRC lands on the values Xiaomi signed.
 """
+
 from __future__ import annotations
 
 import struct
@@ -55,6 +56,6 @@ def build_crc_patch_area(signature: bytearray, position: int, crc: int) -> bytea
         word = struct.unpack_from(UINT32_LE, signature, position)[0]
         position += UINT32_BYTES
         crc = (crc ^ word) & UINT32_MASK
-        patch_area[patch_offset:patch_offset + UINT32_BYTES] = struct.pack(UINT32_LE, crc)
+        patch_area[patch_offset : patch_offset + UINT32_BYTES] = struct.pack(UINT32_LE, crc)
         crc = word
     return patch_area

@@ -1,4 +1,5 @@
 """Bluetooth name (command 0x01) and MAC address (command 0x10) of a pvvx thermometer."""
+
 from __future__ import annotations
 
 from xiaomi_thermo_manager.bluetooth.gatt import GattClient
@@ -44,7 +45,7 @@ def mac_from_reply(reply: bytes) -> str | None:
     """Reply: 10 <length 6|8> <MAC little endian> [2 random bytes]; older builds omit the length byte."""
     if len(reply) < MINIMUM_MAC_REPLY_BYTES:
         return None
-    raw = reply[2:2 + MAC_BYTES] if reply[1] in MAC_REPLY_LENGTH_MARKERS else reply[1:1 + MAC_BYTES]
+    raw = reply[2 : 2 + MAC_BYTES] if reply[1] in MAC_REPLY_LENGTH_MARKERS else reply[1 : 1 + MAC_BYTES]
     return format_mac(raw)
 
 

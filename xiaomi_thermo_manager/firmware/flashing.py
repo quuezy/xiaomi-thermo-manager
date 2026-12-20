@@ -4,6 +4,7 @@ Stock 2.1.1_xxxx accepts only signed images and only after a Mi login with the c
 takes two passes: (1) the signed original 0159c, after which the device reboots by itself, then
 (2) pvvx with Xiaomi's signature block appended. Older stock firmware is activated locally instead.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -44,7 +45,7 @@ class FlashingError(RuntimeError):
     pass
 
 
-def check_hardware(information: DeviceInformation, allow_unknown_hardware: bool) -> None:
+def check_hardware(information: DeviceInformation, *, allow_unknown_hardware: bool) -> None:
     if not (information.name or "").startswith(STOCK_THERMOMETER_NAME):
         return
     family = information.hardware_family
@@ -61,11 +62,17 @@ def needs_signed_update(information: DeviceInformation) -> bool:
     return (information.firmware_revision or "").startswith(SIGNED_STOCK_FIRMWARE_PREFIX)
 
 
-async def flash_thermometer(address: str, pvvx_firmware: Path, token: str | None, mac: str | None = None,
-                            allow_unknown_hardware: bool = False) -> FlashOutcome:
+async def flash_thermometer(
+    address: str,
+    pvvx_firmware: Path,
+    token: str | None,
+    mac: str | None = None,
+    *,
+    allow_unknown_hardware: bool = False,
+) -> FlashOutcome:
     """Runs both stages when needed; the second pass reconnects after the device rebooted."""
     while True:
-        outcome = await flash_pass(address, pvvx_firmware, token, mac, allow_unknown_hardware)
+        outcome = await flash_pass(address, pvvx_firmware, token, mac, allow_unknown_hardware=allow_unknown_hardware)
         if outcome is not None:
             return outcome
         log(f"stage 1 done, waiting {REBOOT_BETWEEN_STAGES_SECONDS:.0f}s for reboot before stage 2...")
@@ -73,8 +80,9 @@ async def flash_thermometer(address: str, pvvx_firmware: Path, token: str | None
         await asyncio.sleep(REBOOT_BETWEEN_STAGES_SECONDS)
 
 
-async def flash_pass(address: str, pvvx_firmware: Path, token: str | None, mac: str | None,
-                     allow_unknown_hardware: bool) -> FlashOutcome | None:
+async def flash_pass(
+    address: str, pvvx_firmware: Path, token: str | None, mac: str | None, *, allow_unknown_hardware: bool
+) -> FlashOutcome | None:
     """One connection, one OTA. Returns None after stage 1 (another pass is needed)."""
     image = pvvx_firmware.read_bytes()
     validate_telink_image(image)
@@ -87,7 +95,7 @@ async def flash_pass(address: str, pvvx_firmware: Path, token: str | None, mac: 
             return FlashOutcome.ALREADY_PVVX
         if not information.has_ota_service:
             raise FlashingError("no Telink OTA service on this device")
-        check_hardware(information, allow_unknown_hardware)
+        check_hardware(information, allow_unknown_hardware=allow_unknown_hardware)
         is_stage_one = False
         if needs_signed_update(information):
             if not token:
@@ -105,7 +113,9 @@ async def flash_pass(address: str, pvvx_firmware: Path, token: str | None, mac: 
             await session.login()
             await asyncio.wait_for(session.finished, AUTH_TIMEOUT_SECONDS)
             await session.stop()
-            record_event(EVENT_LOGGED_IN, address=address, hw=information.hardware_revision, fw=information.firmware_revision)
+            record_event(
+                EVENT_LOGGED_IN, address=address, hw=information.hardware_revision, fw=information.firmware_revision
+            )
         elif information.has_mi_service:
             session = MiAuthSession(client)
             await session.start()
@@ -113,7 +123,9 @@ async def flash_pass(address: str, pvvx_firmware: Path, token: str | None, mac: 
             await session.register()
             await asyncio.wait_for(session.finished, AUTH_TIMEOUT_SECONDS)
             await session.stop()
-            record_event(EVENT_ACTIVATED, address=address, hw=information.hardware_revision, fw=information.firmware_revision)
+            record_event(
+                EVENT_ACTIVATED, address=address, hw=information.hardware_revision, fw=information.firmware_revision
+            )
         log("starting OTA...")
         await run_ota(client, image)
         if is_stage_one:

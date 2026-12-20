@@ -3,6 +3,7 @@
 It answers exactly the way a stock LYWSD03MMC did in the captured TelinkMiFlasher logs,
 so the host code can be driven end to end without hardware.
 """
+
 from __future__ import annotations
 
 import hashlib
@@ -36,7 +37,8 @@ class MiDeviceSimulator:
     host_random: bytes = b""
     received_did_chunks: int = 0
     private_key: ec.EllipticCurvePrivateKey = field(
-        default_factory=lambda: ec.derive_private_key(DEVICE_PRIVATE_SCALAR, ec.SECP256R1()))
+        default_factory=lambda: ec.derive_private_key(DEVICE_PRIVATE_SCALAR, ec.SECP256R1())
+    )
 
     def device_info(self) -> str:
         salt = self.host_random + DEVICE_RANDOM
@@ -45,8 +47,9 @@ class MiDeviceSimulator:
         return hmac.new(keys[0:16], salt_reversed, hashlib.sha256).hexdigest()
 
     def public_key_hex(self) -> str:
-        raw = self.private_key.public_key().public_bytes(serialization.Encoding.X962,
-                                                         serialization.PublicFormat.UncompressedPoint)
+        raw = self.private_key.public_key().public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+        )
         return raw.hex()[2:]
 
     def data(self, hex_text: str) -> Notification:
@@ -84,8 +87,9 @@ class MiDeviceSimulator:
         if phase == "host_key_announced" and text.startswith("0400"):
             self.phase = "device_key_sending"
             key = self.public_key_hex()
-            return [self.data("000000030400")] + [self.data(f"0{index + 1}00" + key[32 * index:32 * index + 32])
-                                                   for index in range(4)]
+            return [self.data("000000030400")] + [
+                self.data(f"0{index + 1}00" + key[32 * index : 32 * index + 32]) for index in range(4)
+            ]
         if phase == "device_key_sending" and text == "000000000200":
             self.phase = "did_expected"
             return [self.data("00000101")]

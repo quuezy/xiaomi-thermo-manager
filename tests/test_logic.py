@@ -17,8 +17,15 @@ SAMPLE_CONFIG = bytes.fromhex("555903100a065006a9313100b400")
 
 
 def stock_device(hardware: str, firmware: str = "2.1.1_0159") -> DeviceInformation:
-    return DeviceInformation(name="LYWSD03MMC", firmware_revision=firmware, hardware_revision=hardware,
-                             software_revision=None, has_ota_service=True, has_mi_service=True, runs_pvvx=False)
+    return DeviceInformation(
+        name="LYWSD03MMC",
+        firmware_revision=firmware,
+        hardware_revision=hardware,
+        software_revision=None,
+        has_ota_service=True,
+        has_mi_service=True,
+        runs_pvvx=False,
+    )
 
 
 def test_interval_is_clamped_to_one_byte_of_steps() -> None:
@@ -60,7 +67,7 @@ def test_known_hardware_passes_and_unknown_needs_override() -> None:
 def test_only_211_stock_needs_the_signed_two_stage_update() -> None:
     assert needs_signed_update(stock_device("B1.4", "2.1.1_0159"))
     assert not needs_signed_update(stock_device("B1.4", "1.0.0_0130"))
-    assert flashing.KNOWN_HARDWARE_REVISIONS >= {"B1.4", "B1.5", "B1.6"}
+    assert {"B1.4", "B1.5", "B1.6"} <= flashing.KNOWN_HARDWARE_REVISIONS
 
 
 def test_stage_one_is_found_by_address_or_mac(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
@@ -81,7 +88,10 @@ def test_per_device_settings_keep_only_differences(monkeypatch: pytest.MonkeyPat
 
 
 def test_shared_settings_drop_conflicting_overrides() -> None:
-    document: dict[str, object] = {"adv_interval_ms": 2500, PER_DEVICE_KEY: {"Temp Kuchnia": {"adv_interval_ms": 10000}}}
+    document: dict[str, object] = {
+        "adv_interval_ms": 2500,
+        PER_DEVICE_KEY: {"Temp Kuchnia": {"adv_interval_ms": 10000}},
+    }
     updated = store_settings(document, {"adv_interval_ms": 5000}, [])
     assert updated["adv_interval_ms"] == 5000
     assert updated[PER_DEVICE_KEY] == {"Temp Kuchnia": {}}

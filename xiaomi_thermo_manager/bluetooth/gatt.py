@@ -1,6 +1,8 @@
 """The slice of a connected BLE client this project uses, so real and fake clients are interchangeable."""
+
 from __future__ import annotations
 
+import contextlib
 from collections.abc import Callable, Sequence
 from typing import Protocol
 
@@ -29,7 +31,7 @@ class GattClient(Protocol):
     @property
     def is_connected(self) -> bool: ...
 
-    async def write_gatt_char(self, uuid: str, data: bytes, /, response: bool) -> None: ...
+    async def write_gatt_char(self, uuid: str, data: bytes, /, *, response: bool) -> None: ...
 
     async def read_gatt_char(self, uuid: str, /) -> bytearray: ...
 
@@ -58,7 +60,5 @@ def has_service(client: GattClient, uuid: str) -> bool:
 
 
 async def stop_notifications_quietly(client: GattClient, uuid: str) -> None:
-    try:
+    with contextlib.suppress(Exception):
         await client.stop_notify(uuid)
-    except Exception:
-        pass

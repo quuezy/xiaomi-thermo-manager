@@ -1,4 +1,5 @@
 """Which operating system we run on: Bluetooth pairing works differently on each."""
+
 from __future__ import annotations
 
 import sys

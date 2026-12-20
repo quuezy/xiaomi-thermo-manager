@@ -10,6 +10,7 @@ Registration ("activation") binds the device to a fresh key pair through ECDH an
 token used for every later login. Thermometers with stock firmware 2.1.1_xxxx refuse local
 registration; for them the token comes from the Xiaomi cloud and only login is run here.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -180,10 +181,14 @@ class MiAuthSession:
         for uuid in (MI_AUTH_CONTROL_CHARACTERISTIC, MI_AUTH_DATA_CHARACTERISTIC):
             characteristic = self.client.services.get_characteristic(uuid)
             log(f"  {uuid[4:8]} props={characteristic.properties if characteristic else None}")
-        await self.client.start_notify(MI_AUTH_CONTROL_CHARACTERISTIC,
-                                       lambda _, data: self.incoming.put_nowait((MI_AUTH_CONTROL_CHARACTERISTIC, bytes(data).hex())))
-        await self.client.start_notify(MI_AUTH_DATA_CHARACTERISTIC,
-                                       lambda _, data: self.incoming.put_nowait((MI_AUTH_DATA_CHARACTERISTIC, bytes(data).hex())))
+        await self.client.start_notify(
+            MI_AUTH_CONTROL_CHARACTERISTIC,
+            lambda _, data: self.incoming.put_nowait((MI_AUTH_CONTROL_CHARACTERISTIC, bytes(data).hex())),
+        )
+        await self.client.start_notify(
+            MI_AUTH_DATA_CHARACTERISTIC,
+            lambda _, data: self.incoming.put_nowait((MI_AUTH_DATA_CHARACTERISTIC, bytes(data).hex())),
+        )
         self.worker = asyncio.create_task(self.process_incoming())
 
     async def stop(self) -> None:
@@ -238,8 +243,8 @@ class MiAuthSession:
     async def answer_mtu_request(self, message: str) -> bool:
         if not message.startswith(MTU_REQUEST_PREFIX):
             return False
-        request = message[len(MTU_REQUEST_PREFIX):len(MTU_REQUEST_PREFIX) + 2]
-        rest = message[len(MTU_REQUEST_PREFIX) + 2:]
+        request = message[len(MTU_REQUEST_PREFIX) : len(MTU_REQUEST_PREFIX) + 2]
+        rest = message[len(MTU_REQUEST_PREFIX) + 2 :]
         if request == MTU_REQUEST_ACCEPT:
             await self.send_data(MTU_REPLY_ACCEPT + rest)
         elif request == MTU_REQUEST_CONFIRM:
@@ -251,8 +256,9 @@ class MiAuthSession:
     # --- registration -------------------------------------------------------------------------
     def create_host_key(self) -> None:
         self.private_key = self.create_private_key()
-        raw = self.private_key.public_key().public_bytes(serialization.Encoding.X962,
-                                                         serialization.PublicFormat.UncompressedPoint)
+        raw = self.private_key.public_key().public_bytes(
+            serialization.Encoding.X962, serialization.PublicFormat.UncompressedPoint
+        )
         self.host_public_key = raw.hex()
 
     async def begin_key_exchange(self) -> None:
@@ -268,48 +274,58 @@ class MiAuthSession:
         await self.begin_key_exchange()
 
     async def on_registration_data(self, message: str) -> None:
-        if await self.answer_mtu_request(message):
+        if await self.answer_mtu_request(message) or await self.on_device_identity(message):
             return
-        step = self.step
         header = message[:FRAME_HEADER_HEX_LENGTH]
+        match self.step:
+            case RegistrationStep.IDLE if self.is_activated and header == FIRST_FRAME:
+                self.known_device_id = message[FRAME_HEADER_HEX_LENGTH:]
+            case RegistrationStep.IDLE if self.is_activated and header == SECOND_FRAME:
+                self.known_device_id += message[FRAME_HEADER_HEX_LENGTH:]
+                self.device_id = self.known_device_id[DEVICE_ID_SKIP_HEX_LENGTH:]
+                await self.acknowledge_and_begin_key_exchange()
+            case RegistrationStep.SENDING_HOST_KEY if message == RECEIVER_READY:
+                self.step = RegistrationStep.EXCHANGING_KEYS
+                await self.send_host_public_key()
+            case RegistrationStep.EXCHANGING_KEYS if header in KEY_FRAME_HEADERS:
+                await self.receive_device_key_frame(header, message[FRAME_HEADER_HEX_LENGTH:])
+            case RegistrationStep.EXCHANGING_KEYS if message == RECEIVER_READY:
+                self.step = RegistrationStep.SENDING_DEVICE_ID
+                await self.send_data(FIRST_FRAME + self.encrypted_device_id[0:FRAME_PAYLOAD_HEX_LENGTH])
+                await self.send_data(
+                    SECOND_FRAME + self.encrypted_device_id[FRAME_PAYLOAD_HEX_LENGTH : 2 * FRAME_PAYLOAD_HEX_LENGTH]
+                )
+            case RegistrationStep.SENDING_DEVICE_ID if message == ALL_FRAMES_RECEIVED:
+                self.step = RegistrationStep.IDLE
+                await self.send_control(CONFIRM_REGISTRATION)
+            case _:
+                await self.on_registration_message_in_any_step(message)
+
+    async def on_device_identity(self, message: str) -> bool:
+        """Device id and activation state; these come before any step-specific frame is looked at."""
         if message.startswith(DEVICE_SENDS_ID):
             self.device_id = message[DEVICE_ID_HEADER_HEX_LENGTH:]
             await self.acknowledge_and_begin_key_exchange()
-        elif message == DEVICE_NOT_ACTIVATED:
-            self.is_activated = False
+        elif message in (DEVICE_NOT_ACTIVATED, DEVICE_ALREADY_ACTIVATED):
+            self.is_activated = message == DEVICE_ALREADY_ACTIVATED
             await self.send_data(RECEIVER_READY)
-        elif message == DEVICE_ALREADY_ACTIVATED:
-            self.is_activated = True
-            await self.send_data(RECEIVER_READY)
-        elif self.is_activated and step == RegistrationStep.IDLE and header == FIRST_FRAME:
-            self.known_device_id = message[FRAME_HEADER_HEX_LENGTH:]
-        elif self.is_activated and step == RegistrationStep.IDLE and header == SECOND_FRAME:
-            self.known_device_id += message[FRAME_HEADER_HEX_LENGTH:]
-            self.device_id = self.known_device_id[DEVICE_ID_SKIP_HEX_LENGTH:]
+        else:
+            return False
+        return True
+
+    async def on_registration_message_in_any_step(self, message: str) -> None:
+        # Checked after the step-specific frames: the short device-id frame starts like FIRST_FRAME.
+        if message == DEVICE_ID_SHORT_FRAME:
             await self.acknowledge_and_begin_key_exchange()
-        elif message == DEVICE_ID_SHORT_FRAME:
-            await self.acknowledge_and_begin_key_exchange()
-        elif step == RegistrationStep.SENDING_HOST_KEY and message == RECEIVER_READY:
-            self.step = RegistrationStep.EXCHANGING_KEYS
-            await self.send_host_public_key()
         elif message == ANNOUNCE_PUBLIC_KEY:
             await self.send_data(RECEIVER_READY)
-        elif step == RegistrationStep.EXCHANGING_KEYS and header in KEY_FRAME_HEADERS:
-            await self.receive_device_key_frame(header, message[FRAME_HEADER_HEX_LENGTH:])
-        elif step == RegistrationStep.EXCHANGING_KEYS and message == RECEIVER_READY:
-            self.step = RegistrationStep.SENDING_DEVICE_ID
-            await self.send_data(FIRST_FRAME + self.encrypted_device_id[0:FRAME_PAYLOAD_HEX_LENGTH])
-            await self.send_data(SECOND_FRAME + self.encrypted_device_id[FRAME_PAYLOAD_HEX_LENGTH:2 * FRAME_PAYLOAD_HEX_LENGTH])
-        elif step == RegistrationStep.SENDING_DEVICE_ID and message == ALL_FRAMES_RECEIVED:
-            self.step = RegistrationStep.IDLE
-            await self.send_control(CONFIRM_REGISTRATION)
         elif message == DEVICE_TIMED_OUT:
             log("  device timeout during registration")
 
     async def send_host_public_key(self) -> None:
-        key_without_prefix = self.host_public_key[len(UNCOMPRESSED_POINT_PREFIX):]
+        key_without_prefix = self.host_public_key[len(UNCOMPRESSED_POINT_PREFIX) :]
         for index in range(PUBLIC_KEY_FRAME_COUNT):
-            chunk = key_without_prefix[FRAME_PAYLOAD_HEX_LENGTH * index:FRAME_PAYLOAD_HEX_LENGTH * (index + 1)]
+            chunk = key_without_prefix[FRAME_PAYLOAD_HEX_LENGTH * index : FRAME_PAYLOAD_HEX_LENGTH * (index + 1)]
             await self.send_data(KEY_FRAME_HEADERS[index] + chunk)
 
     async def receive_device_key_frame(self, header: str, payload: str) -> None:
@@ -348,51 +364,59 @@ class MiAuthSession:
         log("  device info mismatch (wrong token?)")
 
     async def on_login_data(self, message: str) -> None:
+        """Older firmware sends its random and info in two frames each; newer firmware in one compact frame."""
         if await self.answer_mtu_request(message):
             return
-        step = self.step
         header = message[:FRAME_HEADER_HEX_LENGTH]
         payload = message[FRAME_HEADER_HEX_LENGTH:]
-        if step == LoginStep.IDLE and message == RECEIVER_READY:
-            self.step = LoginStep.HOST_RANDOM_SENT
-            await self.send_data(FIRST_FRAME + self.host_random)
-        elif step == LoginStep.HOST_RANDOM_SENT and message == DEVICE_ANNOUNCES_RANDOM:
-            self.step = LoginStep.AWAITING_DEVICE_RANDOM
-            await self.send_data(RECEIVER_READY)
-        elif step == LoginStep.HOST_RANDOM_SENT and message.startswith(DEVICE_SENDS_RANDOM_COMPACT):
-            self.step = LoginStep.COMPACT_RANDOM_RECEIVED
-            self.device_random = message[COMPACT_HEADER_HEX_LENGTH:]
-            self.derive_login_proofs()
-            await self.send_data(COMPACT_TRANSFER_RECEIVED)
-        elif step == LoginStep.AWAITING_DEVICE_RANDOM and header == FIRST_FRAME:
-            self.step = LoginStep.DEVICE_RANDOM_RECEIVED
-            self.device_random = payload
-            self.derive_login_proofs()
-            await self.send_data(ALL_FRAMES_RECEIVED)
-        elif step == LoginStep.DEVICE_RANDOM_RECEIVED and message == DEVICE_ANNOUNCES_INFO:
-            self.step = LoginStep.AWAITING_DEVICE_INFO
-            await self.send_data(RECEIVER_READY)
-        elif step == LoginStep.COMPACT_RANDOM_RECEIVED and message.startswith(DEVICE_SENDS_INFO_COMPACT):
-            await self.receive_compact_device_info(message[COMPACT_HEADER_HEX_LENGTH:])
-        elif step == LoginStep.AWAITING_DEVICE_INFO and header == FIRST_FRAME:
-            self.step = LoginStep.DEVICE_INFO_FIRST_HALF
-            self.received_device_info = payload
-        elif step == LoginStep.DEVICE_INFO_FIRST_HALF and header == SECOND_FRAME:
-            self.step = LoginStep.DEVICE_INFO_RECEIVED
-            self.received_device_info += payload
-            if self.expected_device_info != self.received_device_info:
-                self.report_info_mismatch()
-            await self.send_data(ALL_FRAMES_RECEIVED)
-            await self.send_data(ANNOUNCE_HOST_INFO)
-        elif step == LoginStep.DEVICE_INFO_RECEIVED and message == RECEIVER_READY:
-            self.step = LoginStep.HOST_INFO_SENT
-            await self.send_data(FIRST_FRAME + self.host_info[0:FRAME_PAYLOAD_HEX_LENGTH])
-            await self.send_data(SECOND_FRAME + self.host_info[FRAME_PAYLOAD_HEX_LENGTH:2 * FRAME_PAYLOAD_HEX_LENGTH])
-        elif step == LoginStep.COMPACT_INFO_RECEIVED and message == RECEIVER_READY:
-            self.step = LoginStep.COMPACT_HOST_INFO_SENT
-            await self.send_data(FIRST_FRAME + self.host_info)
-        elif step == LoginStep.COMPACT_HOST_INFO_SENT and message == ALL_FRAMES_RECEIVED:
-            self.step = LoginStep.IDLE
+        match self.step:
+            case LoginStep.IDLE if message == RECEIVER_READY:
+                self.step = LoginStep.HOST_RANDOM_SENT
+                await self.send_data(FIRST_FRAME + self.host_random)
+            case LoginStep.HOST_RANDOM_SENT if message == DEVICE_ANNOUNCES_RANDOM:
+                self.step = LoginStep.AWAITING_DEVICE_RANDOM
+                await self.send_data(RECEIVER_READY)
+            case LoginStep.AWAITING_DEVICE_RANDOM if header == FIRST_FRAME:
+                self.step = LoginStep.DEVICE_RANDOM_RECEIVED
+                self.device_random = payload
+                self.derive_login_proofs()
+                await self.send_data(ALL_FRAMES_RECEIVED)
+            case LoginStep.DEVICE_RANDOM_RECEIVED if message == DEVICE_ANNOUNCES_INFO:
+                self.step = LoginStep.AWAITING_DEVICE_INFO
+                await self.send_data(RECEIVER_READY)
+            case LoginStep.AWAITING_DEVICE_INFO if header == FIRST_FRAME:
+                self.step = LoginStep.DEVICE_INFO_FIRST_HALF
+                self.received_device_info = payload
+            case LoginStep.DEVICE_INFO_FIRST_HALF if header == SECOND_FRAME:
+                self.step = LoginStep.DEVICE_INFO_RECEIVED
+                self.received_device_info += payload
+                if self.expected_device_info != self.received_device_info:
+                    self.report_info_mismatch()
+                await self.send_data(ALL_FRAMES_RECEIVED)
+                await self.send_data(ANNOUNCE_HOST_INFO)
+            case LoginStep.DEVICE_INFO_RECEIVED if message == RECEIVER_READY:
+                self.step = LoginStep.HOST_INFO_SENT
+                await self.send_data(FIRST_FRAME + self.host_info[0:FRAME_PAYLOAD_HEX_LENGTH])
+                await self.send_data(
+                    SECOND_FRAME + self.host_info[FRAME_PAYLOAD_HEX_LENGTH : 2 * FRAME_PAYLOAD_HEX_LENGTH]
+                )
+            case _:
+                await self.on_compact_login_data(message)
+
+    async def on_compact_login_data(self, message: str) -> None:
+        match self.step:
+            case LoginStep.HOST_RANDOM_SENT if message.startswith(DEVICE_SENDS_RANDOM_COMPACT):
+                self.step = LoginStep.COMPACT_RANDOM_RECEIVED
+                self.device_random = message[COMPACT_HEADER_HEX_LENGTH:]
+                self.derive_login_proofs()
+                await self.send_data(COMPACT_TRANSFER_RECEIVED)
+            case LoginStep.COMPACT_RANDOM_RECEIVED if message.startswith(DEVICE_SENDS_INFO_COMPACT):
+                await self.receive_compact_device_info(message[COMPACT_HEADER_HEX_LENGTH:])
+            case LoginStep.COMPACT_INFO_RECEIVED if message == RECEIVER_READY:
+                self.step = LoginStep.COMPACT_HOST_INFO_SENT
+                await self.send_data(FIRST_FRAME + self.host_info)
+            case LoginStep.COMPACT_HOST_INFO_SENT if message == ALL_FRAMES_RECEIVED:
+                self.step = LoginStep.IDLE
 
     async def receive_compact_device_info(self, device_info: str) -> None:
         self.step = LoginStep.COMPACT_INFO_RECEIVED

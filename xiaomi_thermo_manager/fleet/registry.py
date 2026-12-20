@@ -1,4 +1,5 @@
 """The allowlist of the user's own thermometers (my_devices.json). Nothing outside it is ever connected to."""
+
 from __future__ import annotations
 
 import json
@@ -36,8 +37,13 @@ def load_raw() -> dict[str, dict[str, str]]:
 def load_owned_devices() -> dict[str, OwnedDevice]:
     return {
         address: OwnedDevice(
-            address=address, name=fields.get(FIELD_NAME, address), mac=fields.get(FIELD_MAC),
-            hardware=fields.get(FIELD_HARDWARE), firmware=fields.get(FIELD_FIRMWARE), version=fields.get(FIELD_VERSION))
+            address=address,
+            name=fields.get(FIELD_NAME, address),
+            mac=fields.get(FIELD_MAC),
+            hardware=fields.get(FIELD_HARDWARE),
+            firmware=fields.get(FIELD_FIRMWARE),
+            version=fields.get(FIELD_VERSION),
+        )
         for address, fields in load_raw().items()
     }
 

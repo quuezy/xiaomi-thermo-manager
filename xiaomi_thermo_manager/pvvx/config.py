@@ -4,6 +4,7 @@ Reply: 55 <version> <flags> <flags2> <temp offset> <humidity offset> <advertisin
        <measure interval> <tx power> <connect latency> <lcd tint> <hardware id> <averaging>
 Write: the same without the version byte.
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -70,7 +71,7 @@ class DeviceConfig:
 
     @classmethod
     def from_reply(cls, reply: bytes) -> DeviceConfig:
-        values = list(reply[1:1 + CONFIG_FIELD_COUNT]) + [0] * CONFIG_FIELD_COUNT
+        values = list(reply[1 : 1 + CONFIG_FIELD_COUNT]) + [0] * CONFIG_FIELD_COUNT
         return cls(*values[:CONFIG_FIELD_COUNT])
 
     @property
@@ -90,21 +91,37 @@ class DeviceConfig:
         return f"{self.version_byte >> NIBBLE_BITS}.{self.version_byte & NIBBLE_MASK}"
 
     def write_command(self) -> bytes:
-        return bytes([
-            Command.CONFIG, self.flags, self.flags2,
-            self.temperature_offset & BYTE_MASK, self.humidity_offset & BYTE_MASK,
-            self.advertising_interval_steps, self.measure_interval, self.tx_power,
-            self.connect_latency, self.lcd_tint, self.hardware_id, self.averaging,
-        ])
+        return bytes(
+            [
+                Command.CONFIG,
+                self.flags,
+                self.flags2,
+                self.temperature_offset & BYTE_MASK,
+                self.humidity_offset & BYTE_MASK,
+                self.advertising_interval_steps,
+                self.measure_interval,
+                self.tx_power,
+                self.connect_latency,
+                self.lcd_tint,
+                self.hardware_id,
+                self.averaging,
+            ]
+        )
 
     def summary(self) -> dict[str, object]:
-        return {"adv_type": self.advertising_format_key, "adv_interval_ms": self.advertising_interval_ms,
-                "measure_interval": self.measure_interval, "version": self.firmware_version, "hver": self.hardware_id}
+        return {
+            "adv_type": self.advertising_format_key,
+            "adv_interval_ms": self.advertising_interval_ms,
+            "measure_interval": self.measure_interval,
+            "version": self.firmware_version,
+            "hver": self.hardware_id,
+        }
 
 
 @dataclass(frozen=True)
 class DesiredSettings:
     """Values left as None keep whatever the thermometer has."""
+
     adv_type: str | None = None
     adv_interval_ms: float | None = None
     measure_interval: int | None = None
@@ -115,7 +132,7 @@ class DesiredSettings:
     smiley: int | None = None
 
 
-def with_flag(value: int, mask: int, is_set: bool | None) -> int:
+def with_flag(value: int, mask: int, *, is_set: bool | None) -> int:
     if is_set is None:
         return value
     return value | mask if is_set else value & ~mask
@@ -129,22 +146,30 @@ def apply_desired(current: DeviceConfig, desired: DesiredSettings) -> DeviceConf
     flags, flags2 = current.flags, current.flags2
     if desired.adv_type:
         flags = (flags & ~FLAG_ADVERTISING_FORMAT_MASK) | ADVERTISING_FORMAT_NAMES[desired.adv_type].value
-    flags = with_flag(flags, FLAG_COMFORT, desired.comfort)
-    flags = with_flag(flags, FLAG_FAHRENHEIT, desired.fahrenheit)
-    flags = with_flag(flags, FLAG_SHOW_BATTERY, desired.show_battery)
-    flags2 = with_flag(flags2, FLAG2_ENCRYPTED, desired.encrypted)
+    flags = with_flag(flags, FLAG_COMFORT, is_set=desired.comfort)
+    flags = with_flag(flags, FLAG_FAHRENHEIT, is_set=desired.fahrenheit)
+    flags = with_flag(flags, FLAG_SHOW_BATTERY, is_set=desired.show_battery)
+    flags2 = with_flag(flags2, FLAG2_ENCRYPTED, is_set=desired.encrypted)
     if desired.smiley is not None:
         flags2 = (flags2 & ~FLAG2_SMILEY_MASK) | (desired.smiley & FLAG2_SMILEY_MASK)
     interval_steps = current.advertising_interval_steps
     if desired.adv_interval_ms:
         interval_steps = clamp_to_byte_steps(round(desired.adv_interval_ms / ADVERTISING_INTERVAL_STEP_MS))
-    measure_interval = current.measure_interval if desired.measure_interval is None \
-        else clamp_to_byte_steps(desired.measure_interval)
+    measure_interval = (
+        current.measure_interval if desired.measure_interval is None else clamp_to_byte_steps(desired.measure_interval)
+    )
     return DeviceConfig(
-        version_byte=current.version_byte, flags=flags, flags2=flags2,
-        temperature_offset=current.temperature_offset, humidity_offset=current.humidity_offset,
-        advertising_interval_steps=interval_steps, measure_interval=measure_interval, tx_power=current.tx_power,
-        connect_latency=current.connect_latency, lcd_tint=current.lcd_tint, hardware_id=current.hardware_id,
+        version_byte=current.version_byte,
+        flags=flags,
+        flags2=flags2,
+        temperature_offset=current.temperature_offset,
+        humidity_offset=current.humidity_offset,
+        advertising_interval_steps=interval_steps,
+        measure_interval=measure_interval,
+        tx_power=current.tx_power,
+        connect_latency=current.connect_latency,
+        lcd_tint=current.lcd_tint,
+        hardware_id=current.hardware_id,
         averaging=current.averaging,
     )
 
@@ -175,7 +200,10 @@ async def read_config(client: GattClient) -> DeviceConfig:
 
 
 def describe(config: DeviceConfig) -> str:
-    return f"adv={config.advertising_format_key} interval={config.advertising_interval_ms}ms meas=x{config.measure_interval}"
+    return (
+        f"adv={config.advertising_format_key} interval={config.advertising_interval_ms}ms"
+        f" meas=x{config.measure_interval}"
+    )
 
 
 async def apply_settings(client: GattClient, desired: DesiredSettings) -> DeviceConfig:

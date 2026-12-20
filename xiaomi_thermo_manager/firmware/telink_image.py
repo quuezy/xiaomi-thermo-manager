@@ -1,4 +1,5 @@
 """Telink firmware images (.bin) as accepted by the over-the-air updater."""
+
 from __future__ import annotations
 
 import struct
@@ -46,7 +47,7 @@ def validate_telink_image(image: bytes) -> None:
     declared_size = struct.unpack_from(UINT32_LE, image, IMAGE_SIZE_OFFSET)[0]
     if declared_size > len(image) or (declared_size & IMAGE_SIZE_ALIGNMENT_MASK) != IMAGE_SIZE_ALIGNMENT_REMAINDER:
         raise InvalidFirmwareError("bad size in header")
-    calculated = telink_crc32(image[:declared_size - CRC_FIELD_BYTES])
+    calculated = telink_crc32(image[: declared_size - CRC_FIELD_BYTES])
     stored = struct.unpack_from(UINT32_LE, image, declared_size - CRC_FIELD_BYTES)[0]
     if calculated != stored:
         raise InvalidFirmwareError(f"firmware CRC mismatch {calculated:08x} != {stored:08x}")

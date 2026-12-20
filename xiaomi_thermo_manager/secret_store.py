@@ -1,5 +1,8 @@
 """OS keyring access. Entries saved under the project's old name are moved to the new one on first read."""
+
 from __future__ import annotations
+
+import contextlib
 
 import keyring
 import keyring.errors
@@ -37,7 +40,5 @@ def delete_secret(service: str, entry: str) -> None:
 
 
 def delete_quietly(service: str, entry: str) -> None:
-    try:
+    with contextlib.suppress(keyring.errors.PasswordDeleteError):
         keyring.delete_password(service, entry)
-    except keyring.errors.PasswordDeleteError:
-        pass

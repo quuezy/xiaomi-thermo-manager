@@ -3,6 +3,7 @@
 macOS: run it in Terminal.app, which holds the Bluetooth permission (menu.command does that on double-click).
 Works on macOS, Linux (BlueZ) and Windows 10+ (bleak backends).
 """
+
 from __future__ import annotations
 
 import asyncio
@@ -14,6 +15,7 @@ import time
 import webbrowser
 from collections.abc import Awaitable
 from dataclasses import asdict, dataclass
+from typing import ClassVar
 
 from bleak import BleakClient, BleakScanner
 from bleak.backends.device import BLEDevice
@@ -21,7 +23,7 @@ from bleak.backends.scanner import AdvertisementData
 from rich.text import Text
 from textual import work
 from textual.app import App, ComposeResult
-from textual.binding import Binding
+from textual.binding import Binding, BindingType
 from textual.widgets import DataTable, Header, RichLog, Static
 
 from xiaomi_thermo_manager.activity_log import TIMESTAMP_FORMAT, set_log_sink
@@ -30,7 +32,14 @@ from xiaomi_thermo_manager.bluetooth.uuids import BTHOME_ADVERT_SERVICE
 from xiaomi_thermo_manager.fleet.history import EVENT_CONFIG, EVENT_NAME, EVENT_PIN, record_event
 from xiaomi_thermo_manager.fleet.operations import Target, is_pin_protected, run_on_each
 from xiaomi_thermo_manager.fleet.provisioning import ProvisioningRequest, provision_new_thermometers
-from xiaomi_thermo_manager.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, OwnedDevice, is_owned, load_owned_devices, remember_name
+from xiaomi_thermo_manager.fleet.registry import (
+    FIRMWARE_PVVX,
+    FIRMWARE_XIAOMI,
+    OwnedDevice,
+    is_owned,
+    load_owned_devices,
+    remember_name,
+)
 from xiaomi_thermo_manager.fleet.settings_file import (
     desired_settings_for,
     load_settings_document,
@@ -103,13 +112,20 @@ class ThermometerApp(App[None]):
     #log {{ height: {LOG_HEIGHT_LINES}; border-top: solid $accent; }}
     #keys {{ height: auto; padding: 0 1; background: $panel; }}
     """
-    BINDINGS = [
-        Binding("space", "toggle_selection", show=False), Binding("a", "select_all", show=False),
-        Binding("s", "settings", show=False), Binding("i", "identify", show=False),
-        Binding("n", "rename", show=False), Binding("c", "clear_digits", show=False),
-        Binding("f", "flash", show=False), Binding("v", "versions", show=False), Binding("x", "login", show=False),
-        Binding("p", "pin", show=False), Binding("P", "reveal_pins", show=False),
-        Binding("l", "switch_language", show=False), Binding("q", "quit", show=False),
+    BINDINGS: ClassVar[list[BindingType]] = [
+        Binding("space", "toggle_selection", show=False),
+        Binding("a", "select_all", show=False),
+        Binding("s", "settings", show=False),
+        Binding("i", "identify", show=False),
+        Binding("n", "rename", show=False),
+        Binding("c", "clear_digits", show=False),
+        Binding("f", "flash", show=False),
+        Binding("v", "versions", show=False),
+        Binding("x", "login", show=False),
+        Binding("p", "pin", show=False),
+        Binding("P", "reveal_pins", show=False),
+        Binding("l", "switch_language", show=False),
+        Binding("q", "quit", show=False),
     ]
 
     def __init__(self) -> None:
@@ -148,16 +164,25 @@ class ThermometerApp(App[None]):
             await self.run_operation(run_on_each(self.targets(), self.describe_versions))
         only = os.environ.get(ENV_SMOKE_CONFIG_NAME)
         if only:
-            self.selected = {address for address, device in load_owned_devices().items() if only.lower() in device.name.lower()}
+            self.selected = {
+                address for address, device in load_owned_devices().items() if only.lower() in device.name.lower()
+            }
             await self.run_operation(run_on_each(self.targets(), self.apply_saved_settings))
             await asyncio.sleep(SMOKE_CONFIG_SETTLE_SECONDS)
         SMOKE_TEST_REPORT.parent.mkdir(exist_ok=True)
-        SMOKE_TEST_REPORT.write_text(json.dumps({
-            "live": {address: asdict(reading) for address, reading in self.live.items()},
-            "stock": len(self.stock_seen_at),
-            "status": str(self.query_one("#status", Static).render()),
-            "log": [line.text for line in self.query_one("#log", RichLog).lines],
-        }, indent=1, ensure_ascii=False, default=str))
+        SMOKE_TEST_REPORT.write_text(
+            json.dumps(
+                {
+                    "live": {address: asdict(reading) for address, reading in self.live.items()},
+                    "stock": len(self.stock_seen_at),
+                    "status": str(self.query_one("#status", Static).render()),
+                    "log": [line.text for line in self.query_one("#log", RichLog).lines],
+                },
+                indent=1,
+                ensure_ascii=False,
+                default=str,
+            )
+        )
         await self.action_quit()
 
     def build_table(self) -> None:
@@ -191,10 +216,12 @@ class ThermometerApp(App[None]):
             parsed = parse_bthome(bytes(bthome_payload))
             reading.sends_bthome = True
             reading.temperature_c = parsed.temperature_c if parsed.temperature_c is not None else reading.temperature_c
-            reading.humidity_percent = parsed.humidity_percent if parsed.humidity_percent is not None \
-                else reading.humidity_percent
-            reading.battery_percent = parsed.battery_percent if parsed.battery_percent is not None \
-                else reading.battery_percent
+            reading.humidity_percent = (
+                parsed.humidity_percent if parsed.humidity_percent is not None else reading.humidity_percent
+            )
+            reading.battery_percent = (
+                parsed.battery_percent if parsed.battery_percent is not None else reading.battery_percent
+            )
 
     async def start_scanner(self) -> None:
         if os.environ.get(ENV_NO_BLUETOOTH):
@@ -240,17 +267,25 @@ class ThermometerApp(App[None]):
             "sel": Text("●" if is_selected else "○", style="bold yellow" if is_selected else "dim"),
             "name": Text(device.name, style="bold " + dim),
             "temp": Text(f"{temperature:.1f} °C" if temperature is not None else "-", style=temperature_style),
-            "hum": Text(f"{reading.humidity_percent:.0f} %" if reading.humidity_percent is not None else "-", style=dim),
-            "batt": Text(f"{battery} %" if battery is not None else "-",
-                         style="red" if battery is not None and battery < LOW_BATTERY_PERCENT else dim),
+            "hum": Text(
+                f"{reading.humidity_percent:.0f} %" if reading.humidity_percent is not None else "-", style=dim
+            ),
+            "batt": Text(
+                f"{battery} %" if battery is not None else "-",
+                style="red" if battery is not None and battery < LOW_BATTERY_PERCENT else dim,
+            ),
             "rssi": Text(f"{reading.rssi} dBm" if reading.rssi is not None else "-", style=dim),
             "hw": Text(device.hardware or "?", style="" if device.hardware else "dim"),
             "fw": self.firmware_cell(device, reading),
             "ver": Text(device.version or "?", style="" if device.version else "dim"),
             "pin": pin_cell(self.texts, device.mac),
             "mac": Text(device.mac or "?", style="dim"),
-            "seen": Text(self.texts["ago"].format(s=int(now - reading.seen_at)) if reading.seen_at is not None
-                         else self.texts["not_in_range"], style=dim),
+            "seen": Text(
+                self.texts["ago"].format(s=int(now - reading.seen_at))
+                if reading.seen_at is not None
+                else self.texts["not_in_range"],
+                style=dim,
+            ),
         }
 
     def refresh_rows(self) -> None:
@@ -298,13 +333,18 @@ class ThermometerApp(App[None]):
         targets = [
             Target(address, owned[address].name, self.live[address].rssi or 0)
             for address in (self.selected or set(owned))
-            if address in owned and address in self.live and self.live[address].is_fresh(now, TARGET_SEEN_WITHIN_SECONDS)
+            if address in owned
+            and address in self.live
+            and self.live[address].is_fresh(now, TARGET_SEEN_WITHIN_SECONDS)
         ]
         if not targets:
             self.notify(self.texts["targets_none"], severity="warning")
         protected = [target.name for target in targets if is_pin_protected(target.address)]
         if protected:
-            self.notify(self.texts["pin_pairing_hint_" + current_host_system().value].format(names=", ".join(protected)), timeout=PIN_HINT_SECONDS)
+            self.notify(
+                self.texts["pin_pairing_hint_" + current_host_system().value].format(names=", ".join(protected)),
+                timeout=PIN_HINT_SECONDS,
+            )
         return sorted(targets, key=lambda target: -target.rssi)
 
     def who(self) -> str:
@@ -387,6 +427,7 @@ class ThermometerApp(App[None]):
             await show_number(client, number, SHOW_UNTIL_CLEARED, (await read_config(client)).hardware_id)
             shown.append(target)
             return str(number)
+
         await self.run_operation(run_on_each(targets, show))
         if not shown:
             return
@@ -398,6 +439,7 @@ class ThermometerApp(App[None]):
                 await self.rename_on_device(client, target, new_names[target.address])
             await clear_number(client, (await read_config(client)).hardware_id)
             return f"{target.name} -> {new_names.get(target.address, target.name)}"
+
         await self.run_operation(run_on_each(shown, name_and_clear))
 
     @work(exclusive=True, group="operation")
@@ -414,6 +456,7 @@ class ThermometerApp(App[None]):
 
         async def rename(client: BleakClient, target: Target) -> str:
             return await self.rename_on_device(client, target, new_names[target.address])
+
         await self.run_operation(run_on_each([target for target in targets if target.address in new_names], rename))
 
     @work(exclusive=True, group="operation")
@@ -427,6 +470,7 @@ class ThermometerApp(App[None]):
         async def clear(client: BleakClient, _: Target) -> str:
             await clear_number(client, (await read_config(client)).hardware_id)
             return "ok"
+
         await self.run_operation(run_on_each(targets, clear))
 
     @work(exclusive=True, group="operation")
@@ -450,8 +494,10 @@ class ThermometerApp(App[None]):
             return
         texts = self.texts
         outcome_texts = {
-            SetPinOutcome.SAVED: texts["pin_outcome_saved"], SetPinOutcome.UNCHANGED: texts["pin_outcome_unchanged"],
-            SetPinOutcome.FLASH_ERROR: texts["pin_outcome_flash_error"], SetPinOutcome.NO_REPLY: texts["pin_outcome_no_reply"],
+            SetPinOutcome.SAVED: texts["pin_outcome_saved"],
+            SetPinOutcome.UNCHANGED: texts["pin_outcome_unchanged"],
+            SetPinOutcome.FLASH_ERROR: texts["pin_outcome_flash_error"],
+            SetPinOutcome.NO_REPLY: texts["pin_outcome_no_reply"],
             SetPinOutcome.UNKNOWN_REPLY: texts["pin_outcome_unknown_reply"],
         }
 
@@ -459,39 +505,57 @@ class ThermometerApp(App[None]):
             device = load_owned_devices().get(target.address)
             if device is None or not device.mac:
                 return texts["pin_no_mac"]
-            if choice.mode == PinMode.DISABLE:
-                new_pin = DISABLED_PIN
-            elif choice.mode == PinMode.SHARED and choice.shared_pin is not None:
-                new_pin = choice.shared_pin
-            else:
-                new_pin = generate_pin()
+            match choice.mode:
+                case PinMode.DISABLE:
+                    new_pin = DISABLED_PIN
+                case PinMode.SHARED if choice.shared_pin is not None:
+                    new_pin = choice.shared_pin
+                case _:
+                    new_pin = generate_pin()
             outcome = await change_pin_on_device(client, PinVault(), device.mac, new_pin)
-            record_event(EVENT_PIN, address=target.address, name=target.name, outcome=outcome.value,
-                         enabled=new_pin != DISABLED_PIN)
+            record_event(
+                EVENT_PIN,
+                address=target.address,
+                name=target.name,
+                outcome=outcome.value,
+                enabled=new_pin != DISABLED_PIN,
+            )
             if choice.mode == PinMode.DISABLE and outcome == SetPinOutcome.SAVED:
                 return texts["pin_disabled_done"]
             return outcome_texts[outcome]
+
         await self.run_operation(run_on_each(targets, set_pin))
         self.notify(texts["pin_after_" + current_host_system().value], timeout=PIN_AFTER_SECONDS)
 
     def action_reveal_pins(self) -> None:
         owned = load_owned_devices()
         addresses = [address for address in (self.selected or set(owned)) if address in owned]
-        rows = [PinRevealRow(owned[address].name, owned[address].mac or "")
-                for address in sorted(addresses, key=lambda address: owned[address].name)]
+        rows = [
+            PinRevealRow(owned[address].name, owned[address].mac or "")
+            for address in sorted(addresses, key=lambda address: owned[address].name)
+        ]
         self.push_screen(PinRevealScreen(self.texts, rows))
 
     @work(exclusive=True, group="operation")
     async def action_flash(self) -> None:
         if self.is_busy():
             return
-        prefix = await self.push_screen_wait(ConfirmScreen(
-            self.texts, self.texts["flash_title"], self.texts["flash_text"], DEFAULT_NAME_PREFIX))
+        prefix = await self.push_screen_wait(
+            ConfirmScreen(self.texts, self.texts["flash_title"], self.texts["flash_text"], DEFAULT_NAME_PREFIX)
+        )
         if prefix is None:
             return
-        await self.run_operation(provision_new_thermometers(ProvisioningRequest(
-            scan_seconds=FLASH_SCAN_SECONDS, firmware=PVVX_FIRMWARE, name_prefix=prefix,
-            keep_name=False, allow_unknown_hardware=False)))
+        await self.run_operation(
+            provision_new_thermometers(
+                ProvisioningRequest(
+                    scan_seconds=FLASH_SCAN_SECONDS,
+                    firmware=PVVX_FIRMWARE,
+                    name_prefix=prefix,
+                    keep_name=False,
+                    allow_unknown_hardware=False,
+                )
+            )
+        )
 
     def show_login_qr(self, prompt: QrLoginPrompt) -> None:
         """Runs in the login thread."""
@@ -505,7 +569,10 @@ class ThermometerApp(App[None]):
     async def action_login(self) -> None:
         if self.is_busy():
             return
-        if await self.push_screen_wait(ConfirmScreen(self.texts, self.texts["login_title"], self.texts["login_text"])) is None:
+        if (
+            await self.push_screen_wait(ConfirmScreen(self.texts, self.texts["login_title"], self.texts["login_text"]))
+            is None
+        ):
             return
         self.busy = True
         try:
@@ -534,4 +601,3 @@ def ensure_terminal_app() -> None:
 def main() -> None:
     ensure_terminal_app()
     ThermometerApp().run()
-

@@ -17,7 +17,7 @@ jobs:
           cache-dependency-path: requirements-dev.txt
       - run: pip install -r requirements-dev.txt
       - name: Lint
-        run: ruff check .
+        run: ruff check . && ruff format --check .
       - name: Types
         run: mypy xiaomi_thermo_manager tests
       - name: Tests

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 
 from bleak import BleakClient, BleakScanner
 
@@ -36,8 +37,5 @@ async def connect(address: str, attempts: int = DEFAULT_CONNECT_ATTEMPTS) -> Ble
 
 
 async def disconnect_quietly(client: BleakClient) -> None:
-    try:
+    with contextlib.suppress(Exception):
         await client.disconnect()
-    except Exception:
-        pass
-

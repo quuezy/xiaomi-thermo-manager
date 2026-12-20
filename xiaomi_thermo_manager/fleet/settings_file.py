@@ -1,4 +1,5 @@
 """config.json: the settings every thermometer should have, plus per-device overrides keyed by name."""
+
 from __future__ import annotations
 
 import json
@@ -65,7 +66,9 @@ def desired_settings_from(values: dict[str, object]) -> DesiredSettings:
     )
 
 
-def store_settings(document: SettingsDocument, new_values: dict[str, object], device_names: list[str]) -> SettingsDocument:
+def store_settings(
+    document: SettingsDocument, new_values: dict[str, object], device_names: list[str]
+) -> SettingsDocument:
     """For named devices, keep only what differs from the shared settings; otherwise change the shared settings."""
     updated: SettingsDocument = json.loads(json.dumps(document))
     overrides = per_device_overrides(updated)

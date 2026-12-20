@@ -1,5 +1,6 @@
 """pvvx commands: one byte id + payload written to characteristic 0x1F1F; replies arrive as notifications
 starting with the same id. Ids from pvvx/ATC_MiThermometer src/inc/cmd_parser.h."""
+
 from __future__ import annotations
 
 import asyncio

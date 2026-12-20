@@ -1,4 +1,5 @@
 """New thermometers: find stock ones that are in the user's Mi Home, flash, configure and name them."""
+
 from __future__ import annotations
 
 import asyncio
@@ -74,8 +75,13 @@ async def provision_new_thermometers(request: ProvisioningRequest) -> list[Provi
         log(f"=== {address} mac={mac} rssi={scan.rssi} cloud: {cloud_device.name}")
         normalized = normalize_mac(mac)
         try:
-            outcome = await flash_thermometer(address, request.firmware, cloud_device.token, normalized or None,
-                                              request.allow_unknown_hardware)
+            outcome = await flash_thermometer(
+                address,
+                request.firmware,
+                cloud_device.token,
+                normalized or None,
+                allow_unknown_hardware=request.allow_unknown_hardware,
+            )
             results.append(ProvisioningResult(address, normalized, outcome.value, None, cloud_device.name))
             update_owned_device(address, mac=normalized, name=placeholder_name(normalized))
         except Exception as error:

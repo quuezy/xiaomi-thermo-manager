@@ -50,6 +50,7 @@ def memory_keyring() -> MemoryKeyring:
 def replying(reply: bytes | None) -> pin_code.CommandSender:
     async def send(command: bytes, reply_id: int, timeout_seconds: float) -> bytes | None:
         return reply
+
     return send
 
 

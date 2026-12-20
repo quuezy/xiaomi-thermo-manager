@@ -3,6 +3,7 @@
 Based on PiotrMachowski/Xiaomi-cloud-tokens-extractor (MIT, (c) Piotr Machowski). Only the session's
 passToken (never the account password) is kept, in the OS keyring.
 """
+
 from __future__ import annotations
 
 import base64
@@ -20,8 +21,8 @@ from typing import cast
 
 import requests
 
-from xiaomi_thermo_manager.secret_store import SERVICE_PREFIX, delete_secret, read_secret, write_secret
 from xiaomi_thermo_manager.paths import CLOUD_DEVICE_CACHE
+from xiaomi_thermo_manager.secret_store import SERVICE_PREFIX, delete_secret, read_secret, write_secret
 
 KEYRING_SERVICE = SERVICE_PREFIX
 KEYRING_SESSION_ENTRY = "xiaomi-session"
@@ -182,12 +183,22 @@ class XiaomiCloud:
         delete_secret(KEYRING_SERVICE, KEYRING_SESSION_ENTRY)
 
     # --- QR login ---------------------------------------------------------------------------------
-    def login_with_qr(self, show_qr: Callable[[QrLoginPrompt], None],
-                      timeout_seconds: int = QR_LOGIN_TIMEOUT_SECONDS) -> None:
-        start = self.http.get(QR_LOGIN_URL, params={
-            "_qrsize": QR_IMAGE_SIZE, "qs": "%3Fsid%3Dxiaomiio%26_json%3Dtrue", "callback": STS_CALLBACK_URL,
-            "_hasLogo": "false", "sid": SERVICE_ID, "serviceParam": "", "_locale": LOCALE,
-            "_dc": str(int(time.time() * MILLISECONDS))})
+    def login_with_qr(
+        self, show_qr: Callable[[QrLoginPrompt], None], timeout_seconds: int = QR_LOGIN_TIMEOUT_SECONDS
+    ) -> None:
+        start = self.http.get(
+            QR_LOGIN_URL,
+            params={
+                "_qrsize": QR_IMAGE_SIZE,
+                "qs": "%3Fsid%3Dxiaomiio%26_json%3Dtrue",
+                "callback": STS_CALLBACK_URL,
+                "_hasLogo": "false",
+                "sid": SERVICE_ID,
+                "serviceParam": "",
+                "_locale": LOCALE,
+                "_dc": str(int(time.time() * MILLISECONDS)),
+            },
+        )
         login = parse_json(start.text)
         image_path = Path(tempfile.gettempdir()) / QR_IMAGE_FILE_NAME
         image_path.write_bytes(self.http.get(str(login["qr"])).content)
@@ -205,7 +216,8 @@ class XiaomiCloud:
                 raise TimeoutError("QR login timed out")
         result = parse_json(poll.text)
         self.session = {
-            "userId": str(result["userId"]), "passToken": str(result["passToken"]),
+            "userId": str(result["userId"]),
+            "passToken": str(result["passToken"]),
             "deviceId": "".join(random.choice(string.ascii_lowercase) for _ in range(DEVICE_ID_LENGTH)),
         }
         self.ssecurity = str(result["ssecurity"])
@@ -218,9 +230,15 @@ class XiaomiCloud:
     def refresh(self) -> None:
         if not self.session and not self.load_session():
             raise CloudSessionError("not logged in - run the Xiaomi QR login")
-        cookies = {"userId": self.session["userId"], "passToken": self.session["passToken"],
-                   "deviceId": self.session["deviceId"], "sdkVersion": ACCOUNT_SDK_VERSION}
-        answer = parse_json(self.http.get(SERVICE_LOGIN_URL, headers={"User-Agent": self.user_agent}, cookies=cookies).text)
+        cookies = {
+            "userId": self.session["userId"],
+            "passToken": self.session["passToken"],
+            "deviceId": self.session["deviceId"],
+            "sdkVersion": ACCOUNT_SDK_VERSION,
+        }
+        answer = parse_json(
+            self.http.get(SERVICE_LOGIN_URL, headers={"User-Agent": self.user_agent}, cookies=cookies).text
+        )
         if not answer.get("ssecurity") or not answer.get("location"):
             raise CloudSessionError("session expired - run the Xiaomi QR login")
         self.ssecurity = str(answer["ssecurity"])
@@ -240,11 +258,20 @@ class XiaomiCloud:
         url = api_url(region) + path
         nonce = make_nonce(os.urandom(NONCE_RANDOM_BYTES), int(time.time() * MILLISECONDS))
         params, key = encrypt_request(url, payload, self.ssecurity, nonce)
-        cookies = {"userId": self.session["userId"], "yetAnotherServiceToken": self.service_token,
-                   "serviceToken": self.service_token, "locale": LOCALE, "channel": APP_CHANNEL}
-        headers = {"Accept-Encoding": "identity", "User-Agent": self.user_agent,
-                   "Content-Type": "application/x-www-form-urlencoded",
-                   "x-xiaomi-protocal-flag-cli": "PROTOCAL-HTTP2", "MIOT-ENCRYPT-ALGORITHM": "ENCRYPT-RC4"}
+        cookies = {
+            "userId": self.session["userId"],
+            "yetAnotherServiceToken": self.service_token,
+            "serviceToken": self.service_token,
+            "locale": LOCALE,
+            "channel": APP_CHANNEL,
+        }
+        headers = {
+            "Accept-Encoding": "identity",
+            "User-Agent": self.user_agent,
+            "Content-Type": "application/x-www-form-urlencoded",
+            "x-xiaomi-protocal-flag-cli": "PROTOCAL-HTTP2",
+            "MIOT-ENCRYPT-ALGORITHM": "ENCRYPT-RC4",
+        }
         response = self.http.post(url, headers=headers, cookies=cookies, params=params)
         if response.status_code != HTTP_OK:
             return None
@@ -255,8 +282,17 @@ class XiaomiCloud:
 
     def home_ids(self, region: str) -> list[tuple[int, int]]:
         homes: list[tuple[int, int]] = []
-        own = self.result_of(region, ENDPOINT_HOMES, {"fg": True, "fetch_share": True, "fetch_share_dev": True,
-                                                      "limit": HOME_LIST_LIMIT, "app_ver": HOME_ROOM_API_VERSION})
+        own = self.result_of(
+            region,
+            ENDPOINT_HOMES,
+            {
+                "fg": True,
+                "fetch_share": True,
+                "fetch_share_dev": True,
+                "limit": HOME_LIST_LIMIT,
+                "app_ver": HOME_ROOM_API_VERSION,
+            },
+        )
         for home in as_list(own.get("homelist")):
             homes.append((int(str(as_dict(home)["id"])), int(self.session["userId"])))
         shared = self.result_of(region, ENDPOINT_SHARED_HOMES, {"fetch_own": True, "fetch_share": True})
@@ -271,19 +307,34 @@ class XiaomiCloud:
         stored_region = self.session.get("server")
         for region in regions or ([stored_region] if stored_region else REGIONS):
             for home_id, owner in self.home_ids(region):
-                listing = self.result_of(region, ENDPOINT_HOME_DEVICES, {
-                    "home_owner": owner, "home_id": home_id, "limit": DEVICE_LIST_LIMIT,
-                    "get_split_device": True, "support_smart_home": True})
+                listing = self.result_of(
+                    region,
+                    ENDPOINT_HOME_DEVICES,
+                    {
+                        "home_owner": owner,
+                        "home_id": home_id,
+                        "limit": DEVICE_LIST_LIMIT,
+                        "get_split_device": True,
+                        "support_smart_home": True,
+                    },
+                )
                 for entry in as_list(listing.get("device_info")):
                     device = as_dict(entry)
                     did = str(device.get("did", ""))
                     if BLE_DEVICE_ID_MARKER not in did:
                         continue
                     keys = self.result_of(region, ENDPOINT_BEACON_KEY, {"did": did, "pdid": PARENT_DEVICE_ID})
-                    found.append(CloudDevice(
-                        server=region, name=optional_text(device.get("name")), model=optional_text(device.get("model")),
-                        did=did, mac=str(device.get("mac") or "").upper(), token=optional_text(device.get("token")),
-                        bindkey=optional_text(keys.get("beaconkey"))))
+                    found.append(
+                        CloudDevice(
+                            server=region,
+                            name=optional_text(device.get("name")),
+                            model=optional_text(device.get("model")),
+                            did=did,
+                            mac=str(device.get("mac") or "").upper(),
+                            token=optional_text(device.get("token")),
+                            bindkey=optional_text(keys.get("beaconkey")),
+                        )
+                    )
             if found and not stored_region:
                 self.session["server"] = region
                 self.save_session()

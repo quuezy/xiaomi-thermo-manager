@@ -1,4 +1,5 @@
 """Dialogs of the terminal app. Each one returns its result through dismiss(); None means cancelled."""
+
 from __future__ import annotations
 
 from dataclasses import dataclass
@@ -54,12 +55,15 @@ MODAL_CSS = """
 
 
 class SettingsScreen(ModalScreen[dict[str, object] | None]):
-    DEFAULT_CSS = MODAL_CSS + """
+    DEFAULT_CSS = (
+        MODAL_CSS
+        + """
     SettingsScreen { align: center middle; }
     #box { width: 72; height: auto; border: thick $accent; background: $surface; padding: 1 2; }
     #grid { grid-size: 2; grid-columns: 32 1fr; grid-rows: auto; height: auto; grid-gutter: 0 1; }
     #grid Label { padding-top: 1; }
     """
+    )
 
     def __init__(self, texts: Translations, who: str, shown: dict[str, object]) -> None:
         super().__init__()
@@ -75,10 +79,18 @@ class SettingsScreen(ModalScreen[dict[str, object] | None]):
                 yield Label(texts["s_adv"])
                 yield Input(str(int(float(str(interval)))), id="adv_interval_ms", type="number")
                 yield Label(texts["s_meas"])
-                yield Input(str(shown.get("measure_interval") or DEFAULT_MEASURE_INTERVAL), id="measure_interval", type="integer")
+                yield Input(
+                    str(shown.get("measure_interval") or DEFAULT_MEASURE_INTERVAL),
+                    id="measure_interval",
+                    type="integer",
+                )
                 yield Label(texts["s_type"])
-                yield Select(ADVERTISING_FORMAT_CHOICES, value=str(shown.get("adv_type") or DEFAULT_ADVERTISING_FORMAT),
-                             allow_blank=False, id="adv_type")
+                yield Select(
+                    ADVERTISING_FORMAT_CHOICES,
+                    value=str(shown.get("adv_type") or DEFAULT_ADVERTISING_FORMAT),
+                    allow_blank=False,
+                    id="adv_type",
+                )
                 yield Label(texts["s_comfort"])
                 yield Switch(bool(shown.get("comfort")), id="comfort")
                 yield Label(texts["s_smiley"])
@@ -116,13 +128,17 @@ class SettingsScreen(ModalScreen[dict[str, object] | None]):
 
 class NamesScreen(ModalScreen[dict[str, str] | None]):
     """Returns {row key: new name} for every row the user filled in."""
-    DEFAULT_CSS = MODAL_CSS + """
+
+    DEFAULT_CSS = (
+        MODAL_CSS
+        + """
     NamesScreen { align: center middle; }
     #box { width: 70; height: auto; max-height: 90%; border: thick $accent; background: $surface; padding: 1 2; }
     .row { height: auto; }
     .row Label { width: 26; padding-top: 1; }
     .row Input { width: 1fr; }
     """
+    )
 
     def __init__(self, texts: Translations, title: str, rows: list[NameRow]) -> None:
         super().__init__()
@@ -157,10 +173,14 @@ class NamesScreen(ModalScreen[dict[str, str] | None]):
 
 class ConfirmScreen(ModalScreen[str | None]):
     """Returns the input's text (or an empty string when there is no input); None when cancelled."""
-    DEFAULT_CSS = MODAL_CSS + """
+
+    DEFAULT_CSS = (
+        MODAL_CSS
+        + """
     ConfirmScreen { align: center middle; }
     #box { width: 80; height: auto; border: thick $accent; background: $surface; padding: 1 2; }
     """
+    )
 
     def __init__(self, texts: Translations, title: str, text: str, input_value: str | None = None) -> None:
         super().__init__()
@@ -184,8 +204,10 @@ class ConfirmScreen(ModalScreen[str | None]):
 
 
 PIN_STATUS_STYLES = {
-    PinStatus.ENABLED: "bold green", PinStatus.DISABLED: "dim",
-    PinStatus.UNCONFIRMED: "bold yellow", PinStatus.UNKNOWN: "dim",
+    PinStatus.ENABLED: "bold green",
+    PinStatus.DISABLED: "dim",
+    PinStatus.UNCONFIRMED: "bold yellow",
+    PinStatus.UNKNOWN: "dim",
 }
 
 
@@ -195,13 +217,16 @@ def pin_cell(texts: Translations, mac: str | None) -> Text:
 
 
 class PinScreen(ModalScreen[PinChoice | None]):
-    DEFAULT_CSS = MODAL_CSS + """
+    DEFAULT_CSS = (
+        MODAL_CSS
+        + """
     PinScreen { align: center middle; }
     #box { width: 90; height: auto; border: thick $warning; background: $surface; padding: 1 2; }
     #pin_row { height: auto; padding-top: 1; }
     #pin_row Label { width: 26; padding-top: 1; }
     #warning { padding-top: 1; color: $warning; }
     """
+    )
 
     def __init__(self, texts: Translations, who: str) -> None:
         super().__init__()
@@ -212,10 +237,16 @@ class PinScreen(ModalScreen[PinChoice | None]):
         with Vertical(id="box"):
             yield Label(Text(texts["pin_title"].format(who=self.who), style="bold"))
             yield Label(texts["pin_mode"])
-            yield Select([(texts["pin_mode_random"], PinMode.RANDOM_EACH.value),
-                          (texts["pin_mode_shared"], PinMode.SHARED.value),
-                          (texts["pin_mode_disable"], PinMode.DISABLE.value)],
-                         value=PinMode.RANDOM_EACH.value, allow_blank=False, id="mode")
+            yield Select(
+                [
+                    (texts["pin_mode_random"], PinMode.RANDOM_EACH.value),
+                    (texts["pin_mode_shared"], PinMode.SHARED.value),
+                    (texts["pin_mode_disable"], PinMode.DISABLE.value),
+                ],
+                value=PinMode.RANDOM_EACH.value,
+                allow_blank=False,
+                id="mode",
+            )
             with Horizontal(id="pin_row"):
                 yield Label(texts["pin_input"])
                 yield Input(password=True, max_length=PIN_DIGIT_COUNT, restrict=r"[0-9]*", id="pin", disabled=True)
@@ -249,6 +280,7 @@ class PinRevealRow:
 
 class PinRevealScreen(ModalScreen[None]):
     """PINs stay masked until the user flips the switch (sessions may be streamed)."""
+
     DEFAULT_CSS = """
     PinRevealScreen { align: center middle; }
     #box { width: 70; height: auto; max-height: 90%; border: thick $accent; background: $surface; padding: 1 2; }
@@ -267,7 +299,7 @@ class PinRevealScreen(ModalScreen[None]):
             yield Label(Text(self.texts["reveal_title"], style="bold"))
             with Horizontal(id="toggle_row"):
                 yield Label(self.texts["reveal_show"])
-                yield Switch(False, id="show")
+                yield Switch(value=False, id="show")
             for index in range(len(self.rows)):
                 yield Static(id=f"line{index}", classes="pin_line")
             with Horizontal(id="buttons"):
@@ -279,7 +311,7 @@ class PinRevealScreen(ModalScreen[None]):
     def on_switch_changed(self, event: Switch.Changed) -> None:
         self.show_pin_lines(is_revealed=event.value)
 
-    def show_pin_lines(self, is_revealed: bool) -> None:
+    def show_pin_lines(self, *, is_revealed: bool) -> None:
         vault = PinVault()
         for index, row in enumerate(self.rows):
             stored = vault.load(row.mac) if row.mac else None
