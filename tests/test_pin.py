@@ -6,8 +6,8 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
-import pin_code
-from pin_code import (
+from pvvx_fleet.pvvx import pin as pin_code
+from pvvx_fleet.pvvx.pin import (
     DISABLED_PIN,
     PinStatus,
     PinVault,
