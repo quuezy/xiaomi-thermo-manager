@@ -36,7 +36,7 @@ pairs again once, typing the PIN:
 
 | System | How the PIN gets typed |
 |---|---|
-| macOS | macOS shows a pairing dialog on the first connection (the app waits 90 s for it). If it fails, remove the thermometer in System Settings → Bluetooth and try again. |
+| macOS | macOS shows a pairing dialog on the first connection (the app waits 90 s for it and puts that thermometer's PIN on the clipboard meanwhile - paste it with Cmd+V; the clipboard is cleared afterwards). If it fails, remove the thermometer in System Settings → Bluetooth and try again. |
 | Windows | Windows does **not** ask by itself. Pair once in Settings → Bluetooth & devices → Add device → Bluetooth, pick the thermometer and type its PIN (remove an old entry first). |
 | Linux (desktop) | GNOME/KDE Bluetooth shows a PIN prompt on the first connection. |
 | Linux (no desktop) | Pair once in `bluetoothctl`: `remove <MAC>`, `scan on`, `pair <MAC>`, type the PIN, `trust <MAC>`. The keyring needs a Secret Service (gnome-keyring or KWallet). |
