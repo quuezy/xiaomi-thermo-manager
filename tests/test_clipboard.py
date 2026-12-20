@@ -34,7 +34,7 @@ def test_secret_is_on_clipboard_only_while_waiting(fake: FakeClipboard) -> None:
     with secret_on_clipboard(SECRET) as is_copied:
         assert is_copied
         assert fake.text == SECRET
-    assert fake.text == ""
+    assert fake.text == "something the user copied"
 
 
 def test_something_copied_meanwhile_is_left_alone(fake: FakeClipboard) -> None:
@@ -46,7 +46,7 @@ def test_something_copied_meanwhile_is_left_alone(fake: FakeClipboard) -> None:
 def test_clipboard_is_cleared_even_when_pairing_fails(fake: FakeClipboard) -> None:
     with pytest.raises(TimeoutError), secret_on_clipboard(SECRET):
         raise TimeoutError
-    assert fake.text == ""
+    assert fake.text == "something the user copied"
 
 
 def test_no_clipboard_tool_means_nothing_copied(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -56,3 +56,9 @@ def test_no_clipboard_tool_means_nothing_copied(monkeypatch: pytest.MonkeyPatch)
     with secret_on_clipboard(SECRET) as is_copied:
         assert not is_copied
     assert board.text == "something the user copied"
+
+
+def test_clipboard_with_trailing_newline_still_counts_as_ours(fake: FakeClipboard) -> None:
+    with secret_on_clipboard(SECRET):
+        fake.text = SECRET + "\r\n"
+    assert fake.text == "something the user copied"

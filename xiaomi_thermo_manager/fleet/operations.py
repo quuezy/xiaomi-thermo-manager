@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from enum import Enum
@@ -28,8 +29,10 @@ from xiaomi_thermo_manager.pvvx.pin import PinStatus, PinVault, format_pin
 
 OPERATION_CONNECT_ATTEMPTS = 2
 PAIRING_WAIT_SECONDS = 90.0
+# A thermometer this computer is already paired with answers at once; silence means the OS is asking for the PIN.
+ALREADY_PAIRED_REPLY_SECONDS = 3.0
 PAIRING_INSTRUCTIONS = {
-    HostSystem.MACOS: "when macOS asks for a pairing code, type this thermometer's PIN",
+    HostSystem.MACOS: "macOS asks for a pairing code - paste this thermometer's PIN",
     HostSystem.WINDOWS: "Windows does not ask by itself: pair it first in Settings > Bluetooth & devices > Add device "
     "and type its PIN",
     HostSystem.LINUX: "type its PIN when the system asks; without a desktop pair it first (bluetoothctl, pair <MAC>)",
@@ -103,17 +106,28 @@ def is_pin_protected(address: str) -> bool:
 async def wait_until_paired(client: BleakClient, mac: str) -> None:
     """The first protected command makes the OS show its pairing dialog; give the user time to enter the PIN.
 
-    The PIN sits on the clipboard only while we wait, so it can be pasted without ever being shown.
+    The PIN goes on the clipboard only if the OS is actually asking, and only while we wait.
     """
-    log("  PIN protected - " + PAIRING_INSTRUCTIONS[current_host_system()])
-    with secret_on_clipboard(format_pin(PinVault().current_pin(mac))) as is_copied:
-        if is_copied:
-            log(
-                f"  this thermometer's PIN is on the clipboard - paste it with {PASTE_SHORTCUTS[current_host_system()]}"
-            )
-        await send_command(
+    reply = asyncio.create_task(
+        send_command(
             client, command_only(Command.CONFIG), reply_to=Command.CONFIG, timeout_seconds=PAIRING_WAIT_SECONDS
         )
+    )
+    try:
+        answered, _ = await asyncio.wait({reply}, timeout=ALREADY_PAIRED_REPLY_SECONDS)
+        if answered:
+            await reply
+            return
+        log("  PIN protected - " + PAIRING_INSTRUCTIONS[current_host_system()])
+        vault = PinVault()
+        with secret_on_clipboard(format_pin(vault.current_pin(mac))) as is_copied:
+            if is_copied:
+                log(f"  its PIN is on the clipboard - paste it with {PASTE_SHORTCUTS[current_host_system()]}")
+            if vault.status(mac) == PinStatus.UNCONFIRMED:
+                log("  the last PIN change was not confirmed - if this PIN fails, try the previous one (Shift+P)")
+            await reply
+    finally:
+        reply.cancel()
 
 
 async def remember_versions(client: BleakClient, target: Target, information: DeviceInformation) -> None:

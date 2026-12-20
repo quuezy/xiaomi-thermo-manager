@@ -41,15 +41,17 @@ def read_text() -> str | None:
     if command is None:
         return None
     result = subprocess.run(command, capture_output=True, check=False)
-    return result.stdout.decode(TEXT_ENCODING, errors="replace").strip() if result.returncode == 0 else None
+    return result.stdout.decode(TEXT_ENCODING, errors="replace") if result.returncode == 0 else None
 
 
 @contextmanager
 def secret_on_clipboard(secret: str) -> Iterator[bool]:
-    """Yields whether the copy worked; afterwards clears the clipboard unless the user copied something else."""
+    """Yields whether the copy worked; afterwards puts back what was there, unless the user copied something else."""
+    previous = read_text()
     copied = copy_text(secret)
     try:
         yield copied
     finally:
-        if copied and read_text() == secret:
-            copy_text(EMPTY)
+        current = read_text()
+        if copied and current is not None and current.strip() == secret:
+            copy_text(previous or EMPTY)
