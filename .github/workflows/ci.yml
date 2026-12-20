@@ -1,0 +1,26 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: requirements-dev.txt
+      - run: pip install -r requirements-dev.txt
+      - name: Lint
+        run: ruff check .
+      - name: Types
+        run: mypy pvvx_fleet tests pvvx_tool.py tui.py xiaomi_cloud.py
+      - name: Tests
+        run: pytest -q
+      - name: Build (entry points import)
+        run: python pvvx_tool.py --help > /dev/null && python -c "import pvvx_fleet.ui.app, pvvx_fleet.xiaomi.cloud_cli"
