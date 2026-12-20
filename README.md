@@ -65,6 +65,28 @@ Per-thermometer settings go to `per_device` in `config.json`, keyed by name:
 Files: `my_devices.json` – allowlist of own devices (nothing else is ever touched),
 `devices.jsonl` – event log, `logs/` – run logs, `secrets/` – cloud device cache (gitignored).
 
+## Code layout
+Everything lives in the `pvvx_fleet` package; `pvvx_tool.py`, `tui.py` and `xiaomi_cloud.py` are thin entry points.
+
+| Package | What is in it |
+|---|---|
+| `bluetooth/` | scanning, connecting, GATT helpers, UUIDs, Device Information |
+| `pvvx/` | pvvx commands: config block, display numbers, name/MAC, connection PIN, BTHome adverts |
+| `firmware/` | Telink image checks, Xiaomi signature, OTA transfer, the two-stage flash of stock thermometers |
+| `xiaomi/` | Mi auth (login/registration with the thermometer) and the Xiaomi cloud client (QR login, tokens) |
+| `fleet/` | the user's thermometers: allowlist, settings file, history, selection, run-on-many, new-device provisioning |
+| `ui/` | the terminal app: translations, dialogs, main screen |
+| `cli.py` | the `./thermo` commands |
+
+## Development
+```bash
+.venv/bin/pip install -r requirements-dev.txt
+.venv/bin/ruff check . && .venv/bin/mypy pvvx_fleet tests pvvx_tool.py tui.py xiaomi_cloud.py && .venv/bin/python -m pytest -q
+```
+`tests/test_legacy_parity.py` checks that every byte sent to a thermometer (Mi auth, OTA, config, display)
+matches what the pre-refactor code sent (`tests/fixtures/legacy_outputs.json`), using a simulated device.
+CI runs the same checks on every pull request.
+
 Credits: protocol ported from [pvvx/ATC_MiThermometer](https://github.com/pvvx/ATC_MiThermometer)
 TelinkMiFlasher; cloud client based on
 [PiotrMachowski/Xiaomi-cloud-tokens-extractor](https://github.com/PiotrMachowski/Xiaomi-cloud-tokens-extractor) (MIT).
