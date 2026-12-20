@@ -16,6 +16,7 @@ LAUNCHER_SCRIPT = PROJECT_ROOT / "menu.command"
 LOGS_DIR = PROJECT_ROOT / "logs"
 IDENTIFY_MAPPING_FILE = LOGS_DIR / "identify.json"
 SMOKE_TEST_REPORT = LOGS_DIR / "tui_smoke.json"
+APP_LOG_FILE = LOGS_DIR / "app.log"
 
 SECRETS_DIR = PROJECT_ROOT / "secrets"
 CLOUD_DEVICE_CACHE = SECRETS_DIR / "cloud_devices.json"

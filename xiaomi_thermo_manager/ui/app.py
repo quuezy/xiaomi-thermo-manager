@@ -14,7 +14,7 @@ import sys
 import time
 import webbrowser
 from collections.abc import Awaitable
-from dataclasses import asdict, dataclass
+from dataclasses import asdict
 from typing import ClassVar
 
 from bleak import BleakClient, BleakScanner
@@ -30,7 +30,14 @@ from xiaomi_thermo_manager.activity_log import TIMESTAMP_FORMAT, set_log_sink
 from xiaomi_thermo_manager.bluetooth.scanning import scan_result_from, seen_devices
 from xiaomi_thermo_manager.bluetooth.uuids import BTHOME_ADVERT_SERVICE
 from xiaomi_thermo_manager.fleet.history import EVENT_CONFIG, EVENT_NAME, EVENT_PIN, record_event
-from xiaomi_thermo_manager.fleet.operations import Target, is_pin_protected, run_on_each
+from xiaomi_thermo_manager.fleet.operations import (
+    DeviceAction,
+    OperationResult,
+    OperationStatus,
+    Target,
+    is_pin_protected,
+    run_on_each,
+)
 from xiaomi_thermo_manager.fleet.provisioning import ProvisioningRequest, provision_new_thermometers
 from xiaomi_thermo_manager.fleet.registry import (
     FIRMWARE_PVVX,
@@ -48,13 +55,19 @@ from xiaomi_thermo_manager.fleet.settings_file import (
     store_settings,
 )
 from xiaomi_thermo_manager.host_system import current_host_system
-from xiaomi_thermo_manager.paths import LAUNCHER_SCRIPT, PVVX_FIRMWARE, SMOKE_TEST_REPORT
+from xiaomi_thermo_manager.paths import APP_LOG_FILE, LAUNCHER_SCRIPT, PVVX_FIRMWARE, SMOKE_TEST_REPORT
 from xiaomi_thermo_manager.pvvx.bthome import parse_bthome
 from xiaomi_thermo_manager.pvvx.config import apply_settings, read_config
 from xiaomi_thermo_manager.pvvx.display import SHOW_UNTIL_CLEARED, clear_number, show_number
 from xiaomi_thermo_manager.pvvx.identity import set_name
 from xiaomi_thermo_manager.pvvx.pin import DISABLED_PIN, PinVault, SetPinOutcome, change_pin_on_device, generate_pin
 from xiaomi_thermo_manager.ui.i18n import TRANSLATIONS, load_language, save_language
+from xiaomi_thermo_manager.ui.live_readings import (
+    FRESH_READING_SECONDS,
+    TARGET_SEEN_WITHIN_SECONDS,
+    LiveReading,
+    select_targets,
+)
 from xiaomi_thermo_manager.ui.screens import (
     ConfirmScreen,
     NameRow,
@@ -69,8 +82,9 @@ from xiaomi_thermo_manager.ui.screens import (
 from xiaomi_thermo_manager.xiaomi.cloud import QrLoginPrompt, XiaomiCloud
 
 COLUMNS = ("sel", "name", "temp", "hum", "batt", "rssi", "hw", "fw", "ver", "pin", "mac", "seen")
-FRESH_READING_SECONDS = 120
-TARGET_SEEN_WITHIN_SECONDS = 180
+SECONDS_PER_MINUTE = 60
+PROBLEM_NOTICE_SECONDS = 20
+LOG_DATE_FORMAT = "%Y-%m-%d"
 REFRESH_EVERY_SECONDS = 1.0
 COLD_BELOW_C = 18
 WARM_ABOVE_C = 26
@@ -89,20 +103,6 @@ ENV_SMOKE_VERSIONS = "THERMO_SMOKE_VERSIONS"
 ENV_SMOKE_CONFIG_NAME = "THERMO_SMOKE_CFG"
 ENV_NO_BLUETOOTH = "THERMO_NO_BT"
 ENV_NO_RELAUNCH = "THERMO_NO_RELAUNCH"
-
-
-@dataclass
-class LiveReading:
-    name: str | None = None
-    rssi: int | None = None
-    seen_at: float | None = None
-    temperature_c: float | None = None
-    humidity_percent: float | None = None
-    battery_percent: int | None = None
-    sends_bthome: bool = False
-
-    def is_fresh(self, now: float, within_seconds: float = FRESH_READING_SECONDS) -> bool:
-        return self.seen_at is not None and now - self.seen_at < within_seconds
 
 
 class ThermometerApp(App[None]):
@@ -161,13 +161,13 @@ class ThermometerApp(App[None]):
     async def run_smoke_test(self) -> None:
         """Self-test used after changes: collect live data (optionally run operations), dump it, exit."""
         if os.environ.get(ENV_SMOKE_VERSIONS):
-            await self.run_operation(run_on_each(self.targets(), self.describe_versions))
+            await self.run_on_targets(self.targets(), self.describe_versions)
         only = os.environ.get(ENV_SMOKE_CONFIG_NAME)
         if only:
             self.selected = {
                 address for address, device in load_owned_devices().items() if only.lower() in device.name.lower()
             }
-            await self.run_operation(run_on_each(self.targets(), self.apply_saved_settings))
+            await self.run_on_targets(self.targets(), self.apply_saved_settings)
             await asyncio.sleep(SMOKE_CONFIG_SETTLE_SECONDS)
         SMOKE_TEST_REPORT.parent.mkdir(exist_ok=True)
         SMOKE_TEST_REPORT.write_text(
@@ -197,7 +197,12 @@ class ThermometerApp(App[None]):
         self.refresh_rows()
 
     def log_line(self, message: str) -> None:
-        self.query_one("#log", RichLog).write(f"{time.strftime(TIMESTAMP_FORMAT)} {message}")
+        line = f"{time.strftime(TIMESTAMP_FORMAT)} {message}"
+        self.query_one("#log", RichLog).write(line)
+        # Kept on disk so a run can be looked at afterwards; nothing secret is ever logged.
+        APP_LOG_FILE.parent.mkdir(exist_ok=True)
+        with APP_LOG_FILE.open("a") as app_log:
+            app_log.write(time.strftime(LOG_DATE_FORMAT) + " " + line + "\n")
 
     # ---- live scanning -------------------------------------------------------------------
     def on_advertisement(self, device: BLEDevice, advertisement: AdvertisementData) -> None:
@@ -328,24 +333,26 @@ class ThermometerApp(App[None]):
 
     def targets(self) -> list[Target]:
         """Selected (or all) of the user's thermometers that are in range right now."""
-        owned = load_owned_devices()
-        now = time.time()
-        targets = [
-            Target(address, owned[address].name, self.live[address].rssi or 0)
-            for address in (self.selected or set(owned))
-            if address in owned
-            and address in self.live
-            and self.live[address].is_fresh(now, TARGET_SEEN_WITHIN_SECONDS)
-        ]
+        selection = select_targets(load_owned_devices(), self.selected, self.live, time.time())
+        targets = selection.in_range
         if not targets:
             self.notify(self.texts["targets_none"], severity="warning")
+        elif selection.out_of_range_names:
+            self.notify(
+                self.texts["targets_out_of_range"].format(
+                    names=", ".join(selection.out_of_range_names),
+                    minutes=TARGET_SEEN_WITHIN_SECONDS // SECONDS_PER_MINUTE,
+                ),
+                severity="warning",
+                timeout=PROBLEM_NOTICE_SECONDS,
+            )
         protected = [target.name for target in targets if is_pin_protected(target.address)]
         if protected:
             self.notify(
                 self.texts["pin_pairing_hint_" + current_host_system().value].format(names=", ".join(protected)),
                 timeout=PIN_HINT_SECONDS,
             )
-        return sorted(targets, key=lambda target: -target.rssi)
+        return targets
 
     def who(self) -> str:
         return ", ".join(self.selected_names()) if self.selected else self.texts["all"]
@@ -368,6 +375,22 @@ class ThermometerApp(App[None]):
             self.busy = False
             await self.start_scanner()
             self.build_table()
+
+    async def run_on_targets(self, targets: list[Target], action: DeviceAction) -> None:
+        """Like run_operation, but also says which thermometers did not get the change."""
+        results: list[OperationResult] = []
+
+        async def collect() -> None:
+            results.extend(await run_on_each(targets, action))
+
+        await self.run_operation(collect())
+        problems = [result.name for result in results if result.status != OperationStatus.DONE]
+        if problems:
+            self.notify(
+                self.texts["operation_problems"].format(names=", ".join(problems)),
+                severity="error",
+                timeout=PROBLEM_NOTICE_SECONDS,
+            )
 
     def is_busy(self) -> bool:
         if self.busy:
@@ -411,7 +434,7 @@ class ThermometerApp(App[None]):
         save_settings_document(store_settings(document, new_values, names))
         targets = self.targets()
         if targets:
-            await self.run_operation(run_on_each(targets, self.apply_saved_settings))
+            await self.run_on_targets(targets, self.apply_saved_settings)
 
     @work(exclusive=True, group="operation")
     async def action_identify(self) -> None:
@@ -428,7 +451,7 @@ class ThermometerApp(App[None]):
             shown.append(target)
             return str(number)
 
-        await self.run_operation(run_on_each(targets, show))
+        await self.run_on_targets(targets, show)
         if not shown:
             return
         rows = [NameRow(target.address, f"{number}  ({target.name})") for number, target in enumerate(shown, 1)]
@@ -440,7 +463,7 @@ class ThermometerApp(App[None]):
             await clear_number(client, (await read_config(client)).hardware_id)
             return f"{target.name} -> {new_names.get(target.address, target.name)}"
 
-        await self.run_operation(run_on_each(shown, name_and_clear))
+        await self.run_on_targets(shown, name_and_clear)
 
     @work(exclusive=True, group="operation")
     async def action_rename(self) -> None:
@@ -457,7 +480,7 @@ class ThermometerApp(App[None]):
         async def rename(client: BleakClient, target: Target) -> str:
             return await self.rename_on_device(client, target, new_names[target.address])
 
-        await self.run_operation(run_on_each([target for target in targets if target.address in new_names], rename))
+        await self.run_on_targets([target for target in targets if target.address in new_names], rename)
 
     @work(exclusive=True, group="operation")
     async def action_clear_digits(self) -> None:
@@ -471,7 +494,7 @@ class ThermometerApp(App[None]):
             await clear_number(client, (await read_config(client)).hardware_id)
             return "ok"
 
-        await self.run_operation(run_on_each(targets, clear))
+        await self.run_on_targets(targets, clear)
 
     @work(exclusive=True, group="operation")
     async def action_versions(self) -> None:
@@ -480,7 +503,7 @@ class ThermometerApp(App[None]):
         targets = self.targets()
         if targets:
             # run_on_each reads and stores hardware/firmware of every device it connects to.
-            await self.run_operation(run_on_each(targets, self.describe_versions))
+            await self.run_on_targets(targets, self.describe_versions)
 
     @work(exclusive=True, group="operation")
     async def action_pin(self) -> None:
@@ -524,7 +547,7 @@ class ThermometerApp(App[None]):
                 return texts["pin_disabled_done"]
             return outcome_texts[outcome]
 
-        await self.run_operation(run_on_each(targets, set_pin))
+        await self.run_on_targets(targets, set_pin)
         self.notify(texts["pin_after_" + current_host_system().value], timeout=PIN_AFTER_SECONDS)
 
     def action_reveal_pins(self) -> None:

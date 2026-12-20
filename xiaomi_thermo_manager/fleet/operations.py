@@ -12,6 +12,7 @@ from xiaomi_thermo_manager.activity_log import log
 from xiaomi_thermo_manager.bluetooth.connection import connect, disconnect_quietly
 from xiaomi_thermo_manager.bluetooth.device_information import DeviceInformation, read_device_information
 from xiaomi_thermo_manager.bluetooth.scanning import scan_for_thermometers
+from xiaomi_thermo_manager.clipboard import secret_on_clipboard
 from xiaomi_thermo_manager.fleet.registry import (
     FIRMWARE_PVVX,
     FIRMWARE_XIAOMI,
@@ -23,7 +24,7 @@ from xiaomi_thermo_manager.fleet.selection import select_by_name
 from xiaomi_thermo_manager.host_system import HostSystem, current_host_system
 from xiaomi_thermo_manager.pvvx.commands import Command, command_only, send_command
 from xiaomi_thermo_manager.pvvx.config import read_config
-from xiaomi_thermo_manager.pvvx.pin import PinStatus, PinVault
+from xiaomi_thermo_manager.pvvx.pin import PinStatus, PinVault, format_pin
 
 OPERATION_CONNECT_ATTEMPTS = 2
 PAIRING_WAIT_SECONDS = 90.0
@@ -33,6 +34,7 @@ PAIRING_INSTRUCTIONS = {
     "and type its PIN",
     HostSystem.LINUX: "type its PIN when the system asks; without a desktop pair it first (bluetoothctl, pair <MAC>)",
 }
+PASTE_SHORTCUTS = {HostSystem.MACOS: "Cmd+V", HostSystem.WINDOWS: "Ctrl+V", HostSystem.LINUX: "Ctrl+V"}
 PIN_GUARDED_STATUSES = (PinStatus.ENABLED, PinStatus.UNCONFIRMED)
 ADDRESS_PREVIEW_LENGTH = 8
 
@@ -86,19 +88,32 @@ async def find_targets(scan_seconds: float, only: str | None = None, skip: str |
     return sorted(targets, key=lambda target: -target.rssi)
 
 
-def is_pin_protected(address: str) -> bool:
+def protected_mac(address: str) -> str | None:
+    """MAC of the thermometer if it has a PIN, else None."""
     device = load_owned_devices().get(address)
     if device is None or not device.mac:
-        return False
-    return PinVault().status(device.mac) in PIN_GUARDED_STATUSES
+        return None
+    return device.mac if PinVault().status(device.mac) in PIN_GUARDED_STATUSES else None
 
 
-async def wait_until_paired(client: BleakClient) -> None:
-    """The first protected command makes the OS show its pairing dialog; give the user time to type the PIN."""
+def is_pin_protected(address: str) -> bool:
+    return protected_mac(address) is not None
+
+
+async def wait_until_paired(client: BleakClient, mac: str) -> None:
+    """The first protected command makes the OS show its pairing dialog; give the user time to enter the PIN.
+
+    The PIN sits on the clipboard only while we wait, so it can be pasted without ever being shown.
+    """
     log("  PIN protected - " + PAIRING_INSTRUCTIONS[current_host_system()])
-    await send_command(
-        client, command_only(Command.CONFIG), reply_to=Command.CONFIG, timeout_seconds=PAIRING_WAIT_SECONDS
-    )
+    with secret_on_clipboard(format_pin(PinVault().current_pin(mac))) as is_copied:
+        if is_copied:
+            log(
+                f"  this thermometer's PIN is on the clipboard - paste it with {PASTE_SHORTCUTS[current_host_system()]}"
+            )
+        await send_command(
+            client, command_only(Command.CONFIG), reply_to=Command.CONFIG, timeout_seconds=PAIRING_WAIT_SECONDS
+        )
 
 
 async def remember_versions(client: BleakClient, target: Target, information: DeviceInformation) -> None:
@@ -117,32 +132,40 @@ async def remember_versions(client: BleakClient, target: Target, information: De
 
 
 async def run_on_each(targets: list[Target], action: DeviceAction) -> list[OperationResult]:
-    results: list[OperationResult] = []
-    for target in targets:
-        log(f"=== {target.name} ({target.address[:ADDRESS_PREVIEW_LENGTH]}, rssi {target.rssi})")
-        try:
-            client = await connect(target.address, attempts=OPERATION_CONNECT_ATTEMPTS)
-        except Exception as error:
-            log(f"  cannot connect: {error}")
-            results.append(OperationResult(target.name, OperationStatus.UNREACHABLE, str(error)))
-            continue
-        try:
-            results.append(await act_on_connected(client, target, action))
-        except Exception as error:
-            log(f"  FAILED: {type(error).__name__} {error}")
-            results.append(OperationResult(target.name, OperationStatus.FAILED, f"{type(error).__name__}: {error}"))
-        finally:
-            await disconnect_quietly(client)
+    """Unreachable thermometers get one more try at the end: nothing was done to them, so a retry is safe."""
+    results = {target.address: await run_on_one(target, action) for target in targets}
+    unreachable = [target for target in targets if results[target.address].status == OperationStatus.UNREACHABLE]
+    if unreachable:
+        log(f"=== retrying unreachable: {', '.join(target.name for target in unreachable)}")
+        for target in unreachable:
+            results[target.address] = await run_on_one(target, action)
     log("=== summary")
-    for result in results:
+    for result in results.values():
         log(f"  {result.name}: {result.detail if result.status == OperationStatus.DONE else result.status.value}")
-    return results
+    return list(results.values())
+
+
+async def run_on_one(target: Target, action: DeviceAction) -> OperationResult:
+    log(f"=== {target.name} ({target.address[:ADDRESS_PREVIEW_LENGTH]}, rssi {target.rssi})")
+    try:
+        client = await connect(target.address, attempts=OPERATION_CONNECT_ATTEMPTS)
+    except Exception as error:
+        log(f"  cannot connect: {error}")
+        return OperationResult(target.name, OperationStatus.UNREACHABLE, str(error))
+    try:
+        return await act_on_connected(client, target, action)
+    except Exception as error:
+        log(f"  FAILED: {type(error).__name__} {error}")
+        return OperationResult(target.name, OperationStatus.FAILED, f"{type(error).__name__}: {error}")
+    finally:
+        await disconnect_quietly(client)
 
 
 async def act_on_connected(client: BleakClient, target: Target, action: DeviceAction) -> OperationResult:
     information = await read_device_information(client, target.name)
-    if information.runs_pvvx and is_pin_protected(target.address):
-        await wait_until_paired(client)
+    mac = protected_mac(target.address)
+    if information.runs_pvvx and mac is not None:
+        await wait_until_paired(client, mac)
     await remember_versions(client, target, information)
     if not information.runs_pvvx:
         log("  not pvvx firmware - skipped")

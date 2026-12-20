@@ -66,7 +66,8 @@ TRANSLATIONS: dict[Language, dict[str, str]] = {
         "typing its PIN (Shift+P). Remove the old entry first if it is there.",
         "pin_after_linux": "Done. On the next connection the desktop Bluetooth asks for the PIN once; without a "
         "desktop pair once with bluetoothctl (remove <MAC>, then pair <MAC>) - Shift+P shows the PINs.",
-        "pin_pairing_hint_macos": "{names}: PIN protected - if macOS asks for a pairing code, type the PIN (Shift+P).",
+        "pin_pairing_hint_macos": "{names}: PIN protected - when macOS asks for the pairing code, paste it with Cmd+V "
+        "(the app puts each thermometer's PIN on the clipboard while it waits).",
         "pin_pairing_hint_windows": "{names}: PIN protected - Windows will not ask by itself; pair it first in "
         "Settings → Bluetooth & devices → Add device with the PIN (Shift+P).",
         "pin_pairing_hint_linux": "{names}: PIN protected - type the PIN (Shift+P) when the system asks; without a "
@@ -84,6 +85,8 @@ TRANSLATIONS: dict[Language, dict[str, str]] = {
         "ago": "{s}s ago",
         "not_in_range": "not in range",
         "targets_none": "None of the selected thermometers is in range.",
+        "targets_out_of_range": "Skipped, not heard from in {minutes} min: {names}. Bring it closer or wait a moment.",
+        "operation_problems": "Not done on: {names} - see the log below (also in logs/app.log).",
         "set_title": "Settings for: {who}",
         "all": "all my thermometers",
         "s_adv": "Send interval (ms)",
@@ -154,7 +157,8 @@ TRANSLATIONS: dict[Language, dict[str, str]] = {
         "urządzenie, wpisując jego PIN (Shift+P). Jeśli jest stary wpis, najpierw go usuń.",
         "pin_after_linux": "Gotowe. Przy następnym połączeniu Bluetooth z pulpitu raz zapyta o PIN; bez pulpitu sparuj "
         "raz przez bluetoothctl (remove <MAC>, potem pair <MAC>) - Shift+P pokazuje PINy.",
-        "pin_pairing_hint_macos": "{names}: chronione PINem - jeśli macOS zapyta o kod parowania, wpisz PIN (Shift+P).",
+        "pin_pairing_hint_macos": "{names}: chronione PINem - gdy macOS zapyta o kod parowania, wklej go Cmd+V "
+        "(aplikacja na czas czekania kopiuje PIN danego termometru do schowka).",
         "pin_pairing_hint_windows": "{names}: chronione PINem - Windows sam nie zapyta; najpierw sparuj w Ustawieniach "
         "→ Bluetooth i urządzenia → Dodaj urządzenie, z PINem (Shift+P).",
         "pin_pairing_hint_linux": "{names}: chronione PINem - wpisz PIN (Shift+P), gdy system zapyta; bez pulpitu "
@@ -172,6 +176,8 @@ TRANSLATIONS: dict[Language, dict[str, str]] = {
         "ago": "{s}s temu",
         "not_in_range": "poza zasięgiem",
         "targets_none": "Żaden z wybranych termometrów nie jest w zasięgu.",
+        "targets_out_of_range": "Pominięte, brak sygnału od {minutes} min: {names}. Przybliż albo poczekaj chwilę.",
+        "operation_problems": "Nie udało się na: {names} - szczegóły w logu niżej (też w logs/app.log).",
         "set_title": "Ustawienia dla: {who}",
         "all": "wszystkich moich termometrów",
         "s_adv": "Interwał wysyłania (ms)",
