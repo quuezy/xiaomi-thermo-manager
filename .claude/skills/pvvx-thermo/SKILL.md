@@ -1,5 +1,5 @@
 ---
-name: termometry
+name: pvvx-thermo
 description: Manage the user's Xiaomi LYWSD03MMC thermometers on pvvx firmware - flash new ones (incl. stock fw 2.1.1_xxxx via Xiaomi cloud token), change settings for all or selected, show numbers on displays to identify them, rename them, read MACs/HW/firmware versions, explain bindkey/PIN/Home Assistant. Use when the user mentions thermometers, termometry, pvvx, LYWSD03MMC, flashing, BTHome, thermometer config/names/interval.
 ---
 
