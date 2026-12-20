@@ -31,7 +31,16 @@ Live table of your thermometers (temperature, humidity, battery, signal from BTH
 or removes it. With a PIN, pvvx accepts commands and firmware updates only from a host that paired
 with that PIN (LE Secure Connections passkey); BTHome readings for Home Assistant are not affected.
 PINs live in the OS keyring (service `xiaomi-thermo-pvvx-pin`, one entry per MAC); `Shift+P` shows them,
-masked until revealed. The first connection after setting a PIN makes macOS ask for it once.
+masked until revealed. Setting or changing a PIN erases the thermometer's pairings, so each computer
+pairs again once, typing the PIN:
+
+| System | How the PIN gets typed |
+|---|---|
+| macOS | macOS shows a pairing dialog on the first connection (the app waits 90 s for it). If it fails, remove the thermometer in System Settings → Bluetooth and try again. |
+| Windows | Windows does **not** ask by itself. Pair once in Settings → Bluetooth & devices → Add device → Bluetooth, pick the thermometer and type its PIN (remove an old entry first). |
+| Linux (desktop) | GNOME/KDE Bluetooth shows a PIN prompt on the first connection. |
+| Linux (no desktop) | Pair once in `bluetoothctl`: `remove <MAC>`, `scan on`, `pair <MAC>`, type the PIN, `trust <MAC>`. The keyring needs a Secret Service (gnome-keyring or KWallet). |
+
 **A lost PIN can only be cleared with a wired (UART) flasher.** CLI: `./thermo pin --random | --disable`
 (never prints the PIN).
 

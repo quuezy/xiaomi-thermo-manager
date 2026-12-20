@@ -11,6 +11,7 @@ from pvvx_fleet.activity_log import log
 from pvvx_fleet.bluetooth.connection import connect, disconnect_quietly
 from pvvx_fleet.bluetooth.device_information import DeviceInformation, read_device_information
 from pvvx_fleet.bluetooth.scanning import scan_for_thermometers
+from pvvx_fleet.host_system import HostSystem, current_host_system
 from pvvx_fleet.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, is_owned, load_owned_devices, remember_firmware
 from pvvx_fleet.fleet.selection import select_by_name
 from pvvx_fleet.pvvx.commands import Command, command_only, send_command
@@ -19,6 +20,12 @@ from pvvx_fleet.pvvx.pin import PinStatus, PinVault
 
 OPERATION_CONNECT_ATTEMPTS = 2
 PAIRING_WAIT_SECONDS = 90.0
+PAIRING_INSTRUCTIONS = {
+    HostSystem.MACOS: "when macOS asks for a pairing code, type this thermometer's PIN",
+    HostSystem.WINDOWS: "Windows does not ask by itself: pair it first in Settings > Bluetooth & devices > Add device "
+                        "and type its PIN",
+    HostSystem.LINUX: "type its PIN when the system asks; without a desktop pair it first (bluetoothctl, pair <MAC>)",
+}
 PIN_GUARDED_STATUSES = (PinStatus.ENABLED, PinStatus.UNCONFIRMED)
 ADDRESS_PREVIEW_LENGTH = 8
 
@@ -76,7 +83,7 @@ def is_pin_protected(address: str) -> bool:
 
 async def wait_until_paired(client: BleakClient) -> None:
     """The first protected command makes the OS show its pairing dialog; give the user time to type the PIN."""
-    log("  PIN protected - if the system asks for a pairing code, type this thermometer's PIN")
+    log("  PIN protected - " + PAIRING_INSTRUCTIONS[current_host_system()])
     await send_command(client, command_only(Command.CONFIG), reply_to=Command.CONFIG, timeout_seconds=PAIRING_WAIT_SECONDS)
 
 

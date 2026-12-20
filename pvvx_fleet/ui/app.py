@@ -38,6 +38,7 @@ from pvvx_fleet.fleet.settings_file import (
     save_settings_document,
     store_settings,
 )
+from pvvx_fleet.host_system import current_host_system
 from pvvx_fleet.paths import LAUNCHER_SCRIPT, PVVX_FIRMWARE, SMOKE_TEST_REPORT
 from pvvx_fleet.pvvx.bthome import parse_bthome
 from pvvx_fleet.pvvx.config import apply_settings, read_config
@@ -303,7 +304,7 @@ class ThermometerApp(App[None]):
             self.notify(self.texts["targets_none"], severity="warning")
         protected = [target.name for target in targets if is_pin_protected(target.address)]
         if protected:
-            self.notify(self.texts["pin_pairing_hint"].format(names=", ".join(protected)), timeout=PIN_HINT_SECONDS)
+            self.notify(self.texts["pin_pairing_hint_" + current_host_system().value].format(names=", ".join(protected)), timeout=PIN_HINT_SECONDS)
         return sorted(targets, key=lambda target: -target.rssi)
 
     def who(self) -> str:
@@ -471,7 +472,7 @@ class ThermometerApp(App[None]):
                 return texts["pin_disabled_done"]
             return outcome_texts[outcome]
         await self.run_operation(run_on_each(targets, set_pin))
-        self.notify(texts["pin_after"], timeout=PIN_AFTER_SECONDS)
+        self.notify(texts["pin_after_" + current_host_system().value], timeout=PIN_AFTER_SECONDS)
 
     def action_reveal_pins(self) -> None:
         owned = load_owned_devices()
