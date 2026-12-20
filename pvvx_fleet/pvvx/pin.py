@@ -17,12 +17,15 @@ from typing import Final, Protocol
 import keyring
 import keyring.errors
 
+from pvvx_fleet.bluetooth.gatt import GattClient
+from pvvx_fleet.pvvx.commands import Command, send_command
+
 PIN_DIGIT_COUNT = 6
 DISABLED_PIN = 0
 LOWEST_PIN = 1
 HIGHEST_PIN = 999_999
 
-COMMAND_SET_PIN = 0x70
+COMMAND_SET_PIN = Command.SET_PIN
 PIN_BYTE_ORDER: Final = "little"
 PIN_FIELD_SIZE_BYTES = 4
 SET_PIN_REPLY_TIMEOUT_SECONDS = 8.0
@@ -159,3 +162,9 @@ async def change_pin(send_command: CommandSender, vault: PinVault, mac: str, new
     elif outcome == SetPinOutcome.FLASH_ERROR:
         vault.roll_back(mac)
     return outcome
+
+
+async def change_pin_on_device(client: GattClient, vault: PinVault, mac: str, new_pin: int) -> SetPinOutcome:
+    async def send(command: bytes, reply_id: int, timeout_seconds: float) -> bytes | None:
+        return await send_command(client, command, reply_to=Command(reply_id), timeout_seconds=timeout_seconds)
+    return await change_pin(send, vault, mac, new_pin)
