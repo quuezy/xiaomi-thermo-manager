@@ -90,11 +90,12 @@ Everything lives in the `xiaomi_thermo_manager` package. Start the app with `pyt
 ## Development
 ```bash
 .venv/bin/pip install -r requirements-dev.txt
-.venv/bin/ruff check . && .venv/bin/mypy xiaomi_thermo_manager tests && .venv/bin/python -m pytest -q
+.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy xiaomi_thermo_manager tests && .venv/bin/python -m pytest -q
 ```
 `tests/test_legacy_parity.py` checks that every byte sent to a thermometer (Mi auth, OTA, config, display)
 matches what the pre-refactor code sent (`tests/fixtures/legacy_outputs.json`), using a simulated device.
-CI runs the same checks on every pull request.
+CI runs the same checks on every pull request. Lint, formatting and types also run before every commit
+once the hook is enabled: `git config core.hooksPath .githooks`.
 
 Credits: protocol ported from [pvvx/ATC_MiThermometer](https://github.com/pvvx/ATC_MiThermometer)
 TelinkMiFlasher; cloud client based on
