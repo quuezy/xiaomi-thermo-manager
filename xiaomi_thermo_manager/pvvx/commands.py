@@ -5,8 +5,8 @@ from __future__ import annotations
 import asyncio
 from enum import IntEnum
 
-from pvvx_fleet.bluetooth.gatt import GattClient, stop_notifications_quietly, write_characteristic
-from pvvx_fleet.bluetooth.uuids import PVVX_COMMAND_CHARACTERISTIC
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient, stop_notifications_quietly, write_characteristic
+from xiaomi_thermo_manager.bluetooth.uuids import PVVX_COMMAND_CHARACTERISTIC
 
 DEFAULT_REPLY_TIMEOUT_SECONDS = 5.0
 

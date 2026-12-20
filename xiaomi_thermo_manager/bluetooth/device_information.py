@@ -2,8 +2,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from pvvx_fleet.bluetooth.gatt import GattClient, has_service, read_text
-from pvvx_fleet.bluetooth.uuids import (
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient, has_service, read_text
+from xiaomi_thermo_manager.bluetooth.uuids import (
     DEVICE_INFORMATION_SERVICE,
     FIRMWARE_REVISION_CHARACTERISTIC,
     HARDWARE_REVISION_CHARACTERISTIC,

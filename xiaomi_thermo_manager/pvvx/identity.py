@@ -1,9 +1,9 @@
 """Bluetooth name (command 0x01) and MAC address (command 0x10) of a pvvx thermometer."""
 from __future__ import annotations
 
-from pvvx_fleet.bluetooth.gatt import GattClient
-from pvvx_fleet.bluetooth.scanning import format_mac
-from pvvx_fleet.pvvx.commands import Command, command_only, send_command
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient
+from xiaomi_thermo_manager.bluetooth.scanning import format_mac
+from xiaomi_thermo_manager.pvvx.commands import Command, command_only, send_command
 
 MAX_NAME_BYTES = 18
 NAME_ENCODING = "utf-8"

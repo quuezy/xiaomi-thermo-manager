@@ -19,8 +19,8 @@ jobs:
       - name: Lint
         run: ruff check .
       - name: Types
-        run: mypy pvvx_fleet tests pvvx_tool.py tui.py xiaomi_cloud.py
+        run: mypy xiaomi_thermo_manager tests
       - name: Tests
         run: pytest -q
       - name: Build (entry points import)
-        run: python pvvx_tool.py --help > /dev/null && python -c "import pvvx_fleet.ui.app, pvvx_fleet.xiaomi.cloud_cli"
+        run: python -m xiaomi_thermo_manager.cli --help > /dev/null && python -c "import xiaomi_thermo_manager.ui.app"

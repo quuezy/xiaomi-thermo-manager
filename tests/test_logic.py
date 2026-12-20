@@ -4,14 +4,14 @@ from pathlib import Path
 
 import pytest
 
-from pvvx_fleet.bluetooth.device_information import DeviceInformation
-from pvvx_fleet.firmware import flashing
-from pvvx_fleet.firmware.flashing import FlashingError, check_hardware, needs_signed_update
-from pvvx_fleet.fleet import history, settings_file
-from pvvx_fleet.fleet.history import EVENT_STAGE1_DONE, finished_stage_one, record_event
-from pvvx_fleet.fleet.settings_file import PER_DEVICE_KEY, effective_settings, store_settings
-from pvvx_fleet.pvvx.config import DesiredSettings, DeviceConfig, apply_desired
-from pvvx_fleet.pvvx.identity import is_valid_name, mac_from_reply
+from xiaomi_thermo_manager.bluetooth.device_information import DeviceInformation
+from xiaomi_thermo_manager.firmware import flashing
+from xiaomi_thermo_manager.firmware.flashing import FlashingError, check_hardware, needs_signed_update
+from xiaomi_thermo_manager.fleet import history, settings_file
+from xiaomi_thermo_manager.fleet.history import EVENT_STAGE1_DONE, finished_stage_one, record_event
+from xiaomi_thermo_manager.fleet.settings_file import PER_DEVICE_KEY, effective_settings, store_settings
+from xiaomi_thermo_manager.pvvx.config import DesiredSettings, DeviceConfig, apply_desired
+from xiaomi_thermo_manager.pvvx.identity import is_valid_name, mac_from_reply
 
 SAMPLE_CONFIG = bytes.fromhex("555903100a065006a9313100b400")
 

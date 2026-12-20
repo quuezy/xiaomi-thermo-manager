@@ -6,7 +6,7 @@ import locale
 import os
 from enum import Enum
 
-from pvvx_fleet.paths import UI_PREFERENCES_FILE
+from xiaomi_thermo_manager.paths import UI_PREFERENCES_FILE
 
 LANGUAGE_KEY = "lang"
 POLISH_LOCALE_PREFIX = "pl"
@@ -22,7 +22,7 @@ class Language(Enum):
 
 TRANSLATIONS: dict[Language, dict[str, str]] = {
     Language.ENGLISH: {
-        "title": "pvvx thermometers",
+        "title": "Xiaomi Thermo Manager",
         "col_sel": " ", "col_name": "Name", "col_temp": "Temp", "col_hum": "Humidity", "col_batt": "Battery",
         "col_rssi": "Signal", "col_hw": "Hardware", "col_fw": "Firmware", "col_ver": "Version", "col_pin": "PIN", "col_mac": "MAC", "col_seen": "Seen", "stock": "Xiaomi (stock)",
         "pin_enabled": "🔒 on", "pin_disabled": "off", "pin_unconfirmed": "⚠ unconfirmed", "pin_unknown": "—",
@@ -67,7 +67,7 @@ TRANSLATIONS: dict[Language, dict[str, str]] = {
         "relaunching": "This window has no Bluetooth access - opening in Terminal.app...",
     },
     Language.POLISH: {
-        "title": "Termometry pvvx",
+        "title": "Xiaomi Thermo Manager",
         "col_sel": " ", "col_name": "Nazwa", "col_temp": "Temp.", "col_hum": "Wilgotność", "col_batt": "Bateria",
         "col_rssi": "Sygnał", "col_hw": "Hardware", "col_fw": "Firmware", "col_ver": "Wersja", "col_pin": "PIN", "col_mac": "MAC", "col_seen": "Widziany", "stock": "Xiaomi (fabryczny)",
         "pin_enabled": "🔒 wł.", "pin_disabled": "wył.", "pin_unconfirmed": "⚠ niepewny", "pin_unknown": "—",

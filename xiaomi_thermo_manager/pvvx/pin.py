@@ -14,11 +14,10 @@ from dataclasses import asdict, dataclass
 from enum import Enum
 from typing import Final, Protocol
 
-import keyring
-import keyring.errors
 
-from pvvx_fleet.bluetooth.gatt import GattClient
-from pvvx_fleet.pvvx.commands import Command, send_command
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient
+from xiaomi_thermo_manager.secret_store import SERVICE_PREFIX, read_secret, write_secret
+from xiaomi_thermo_manager.pvvx.commands import Command, send_command
 
 PIN_DIGIT_COUNT = 6
 DISABLED_PIN = 0
@@ -30,7 +29,7 @@ PIN_BYTE_ORDER: Final = "little"
 PIN_FIELD_SIZE_BYTES = 4
 SET_PIN_REPLY_TIMEOUT_SECONDS = 8.0
 
-PIN_KEYRING_SERVICE = "xiaomi-thermo-pvvx-pin"
+PIN_KEYRING_SERVICE = SERVICE_PREFIX + "-pin"
 
 
 class SetPinOutcome(Enum):
@@ -117,7 +116,7 @@ class PinVault:
         self.service = service
 
     def load(self, mac: str) -> StoredPin | None:
-        raw = keyring.get_password(self.service, normalize_mac(mac))
+        raw = read_secret(self.service, normalize_mac(mac))
         if raw is None:
             return None
         fields = json.loads(raw)
@@ -133,7 +132,7 @@ class PinVault:
         return stored.pin if stored else DISABLED_PIN
 
     def save(self, mac: str, stored: StoredPin) -> None:
-        keyring.set_password(self.service, normalize_mac(mac), json.dumps(asdict(stored)))
+        write_secret(self.service, normalize_mac(mac), json.dumps(asdict(stored)))
 
     def begin_change(self, mac: str, new_pin: int) -> None:
         self.save(mac, StoredPin(pin=new_pin, previous_pin=self.current_pin(mac), is_confirmed=False))

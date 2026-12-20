@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import struct
 
-from pvvx_fleet.firmware.telink_image import MAXIMUM_IMAGE_BYTES, InvalidFirmwareError, telink_crc32
+from xiaomi_thermo_manager.firmware.telink_image import MAXIMUM_IMAGE_BYTES, InvalidFirmwareError, telink_crc32
 
 MINIMUM_SIGNATURE_BYTES = 64
 SIGNED_SIZE_FIELD = slice(0x14, 0x18)

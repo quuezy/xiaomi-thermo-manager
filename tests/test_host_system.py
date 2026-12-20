@@ -3,9 +3,9 @@ from __future__ import annotations
 import pytest
 
 import sys
-from pvvx_fleet.fleet.operations import PAIRING_INSTRUCTIONS
-from pvvx_fleet.host_system import HostSystem, current_host_system
-from pvvx_fleet.ui.i18n import TRANSLATIONS, Language
+from xiaomi_thermo_manager.fleet.operations import PAIRING_INSTRUCTIONS
+from xiaomi_thermo_manager.host_system import HostSystem, current_host_system
+from xiaomi_thermo_manager.ui.i18n import TRANSLATIONS, Language
 
 
 @pytest.mark.parametrize(("platform", "expected"), [

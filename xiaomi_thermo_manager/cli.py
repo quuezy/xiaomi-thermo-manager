@@ -1,4 +1,7 @@
-"""Command line (used by ./thermo and by Claude). The terminal app (tui.py) is the user-facing interface."""
+"""Command line: `python -m xiaomi_thermo_manager.cli <command>` (macOS: through ./thermo).
+
+The terminal app (`python -m xiaomi_thermo_manager`) is the user-facing interface.
+"""
 from __future__ import annotations
 
 import argparse
@@ -10,23 +13,24 @@ from pathlib import Path
 
 from bleak import BleakClient
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.connection import connect, disconnect_quietly
-from pvvx_fleet.bluetooth.device_information import read_device_information
-from pvvx_fleet.bluetooth.gatt import write_characteristic
-from pvvx_fleet.bluetooth.scanning import scan_for_thermometers
-from pvvx_fleet.bluetooth.uuids import PVVX_COMMAND_CHARACTERISTIC
-from pvvx_fleet.firmware.flashing import FlashOutcome, flash_thermometer
-from pvvx_fleet.fleet.history import EVENT_CONFIG, EVENT_NAME, EVENT_PIN, record_event
-from pvvx_fleet.fleet.operations import Target, find_targets, run_on_each
-from pvvx_fleet.fleet.provisioning import ProvisioningRequest, provision_new_thermometers
-from pvvx_fleet.fleet.registry import is_owned, load_owned_devices, remember_mac, remember_name
-from pvvx_fleet.fleet.settings_file import desired_settings_for
-from pvvx_fleet.paths import IDENTIFY_MAPPING_FILE, PVVX_FIRMWARE
-from pvvx_fleet.pvvx.config import ADVERTISING_FORMAT_NAMES, DesiredSettings, apply_settings, read_config
-from pvvx_fleet.pvvx.display import SHOW_UNTIL_CLEARED, clear_number, show_number
-from pvvx_fleet.pvvx.identity import is_valid_name, read_mac, set_name
-from pvvx_fleet.pvvx.pin import DISABLED_PIN, PinVault, change_pin_on_device, generate_pin
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.connection import connect, disconnect_quietly
+from xiaomi_thermo_manager.bluetooth.device_information import read_device_information
+from xiaomi_thermo_manager.bluetooth.gatt import write_characteristic
+from xiaomi_thermo_manager.bluetooth.scanning import scan_for_thermometers
+from xiaomi_thermo_manager.bluetooth.uuids import PVVX_COMMAND_CHARACTERISTIC
+from xiaomi_thermo_manager.firmware.flashing import FlashOutcome, flash_thermometer
+from xiaomi_thermo_manager.fleet.history import EVENT_CONFIG, EVENT_NAME, EVENT_PIN, record_event
+from xiaomi_thermo_manager.fleet.operations import Target, find_targets, run_on_each
+from xiaomi_thermo_manager.fleet.provisioning import ProvisioningRequest, provision_new_thermometers
+from xiaomi_thermo_manager.fleet.registry import is_owned, load_owned_devices, remember_mac, remember_name
+from xiaomi_thermo_manager.fleet.settings_file import desired_settings_for
+from xiaomi_thermo_manager.xiaomi.cloud_cli import CloudAction, run_cloud_action
+from xiaomi_thermo_manager.paths import IDENTIFY_MAPPING_FILE, PVVX_FIRMWARE
+from xiaomi_thermo_manager.pvvx.config import ADVERTISING_FORMAT_NAMES, DesiredSettings, apply_settings, read_config
+from xiaomi_thermo_manager.pvvx.display import SHOW_UNTIL_CLEARED, clear_number, show_number
+from xiaomi_thermo_manager.pvvx.identity import is_valid_name, read_mac, set_name
+from xiaomi_thermo_manager.pvvx.pin import DISABLED_PIN, PinVault, change_pin_on_device, generate_pin
 
 DEFAULT_SCAN_SECONDS = 60.0
 MAC_SCAN_SECONDS = 75.0
@@ -205,6 +209,11 @@ async def command_pin(args: argparse.Namespace) -> None:
     await run_on_each(await find_targets(args.timeout, args.only, args.skip), set_pin)
 
 
+async def command_cloud(args: argparse.Namespace) -> None:
+    """Needs no Bluetooth: the QR login and device list talk only to the Xiaomi cloud."""
+    await asyncio.to_thread(run_cloud_action, CloudAction(args.action), args.secrets)
+
+
 async def command_raw(args: argparse.Namespace) -> None:
     """Debug: send hex commands to 0x1F1F of one of my devices and print every notification."""
     if not is_owned(args.address):
@@ -252,6 +261,9 @@ def build_parser() -> argparse.ArgumentParser:
     name = commands.add_parser("name")
     name.add_argument("assign", nargs="+", help='1="Temp Sypialnia" or "ATC_82C972=Temp Balkon"')
     name.add_argument("--timeout", type=float, default=NAME_SCAN_SECONDS)
+    cloud = commands.add_parser("cloud", help="Xiaomi cloud: QR login, Mi Home BLE devices, logout")
+    cloud.add_argument("action", choices=[action.value for action in CloudAction])
+    cloud.add_argument("--secrets", action="store_true", help="print tokens and bindkeys (never on a shared screen)")
     pin = commands.add_parser("pin", parents=[selection])
     pin.add_argument("--timeout", type=float, default=DEFAULT_SCAN_SECONDS)
     pin_mode = pin.add_mutually_exclusive_group(required=True)
@@ -272,10 +284,14 @@ HANDLERS: dict[str, Handler] = {
     "scan": command_scan, "list": command_list, "info": command_info, "flash": command_flash,
     "batch": command_batch, "config": command_config, "config-all": command_config_all,
     "identify": command_identify, "name": command_name, "macs": command_macs, "pin": command_pin,
-    "raw": command_raw,
+    "raw": command_raw, "cloud": command_cloud,
 }
 
 
 def main() -> None:
     args = build_parser().parse_args()
     asyncio.run(HANDLERS[args.command](args))
+
+
+if __name__ == "__main__":
+    main()

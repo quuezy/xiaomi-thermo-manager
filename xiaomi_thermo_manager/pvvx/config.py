@@ -10,10 +10,10 @@ import asyncio
 from dataclasses import dataclass
 from enum import Enum
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.gatt import GattClient, stop_notifications_quietly, write_characteristic
-from pvvx_fleet.bluetooth.uuids import PVVX_COMMAND_CHARACTERISTIC
-from pvvx_fleet.pvvx.commands import Command, command_only
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient, stop_notifications_quietly, write_characteristic
+from xiaomi_thermo_manager.bluetooth.uuids import PVVX_COMMAND_CHARACTERISTIC
+from xiaomi_thermo_manager.pvvx.commands import Command, command_only
 
 ADVERTISING_INTERVAL_STEP_MS = 62.5
 BYTE_MIN_STEPS = 1

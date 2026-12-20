@@ -5,10 +5,10 @@ import asyncio
 import struct
 import time
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.gatt import GattClient, has_service, write_characteristic
-from pvvx_fleet.bluetooth.uuids import MI_CONNECTION_SPEED_CHARACTERISTIC, MI_SERVICE, TELINK_OTA_CHARACTERISTIC
-from pvvx_fleet.firmware.telink_image import crc16_modbus
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient, has_service, write_characteristic
+from xiaomi_thermo_manager.bluetooth.uuids import MI_CONNECTION_SPEED_CHARACTERISTIC, MI_SERVICE, TELINK_OTA_CHARACTERISTIC
+from xiaomi_thermo_manager.firmware.telink_image import crc16_modbus
 
 BLOCK_BYTES = 16
 PADDING_BYTE = 0xFF

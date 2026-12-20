@@ -5,8 +5,8 @@ import json
 from dataclasses import fields
 from typing import cast
 
-from pvvx_fleet.paths import SETTINGS_FILE
-from pvvx_fleet.pvvx.config import DesiredSettings
+from xiaomi_thermo_manager.paths import SETTINGS_FILE
+from xiaomi_thermo_manager.pvvx.config import DesiredSettings
 
 PER_DEVICE_KEY = "per_device"
 SETTING_KEYS = tuple(field.name for field in fields(DesiredSettings))

@@ -1,4 +1,4 @@
-"""xiaomi_cloud.py login | devices [--secrets] | logout"""
+"""Xiaomi cloud actions of the command line: QR login, list of Mi Home BLE devices, logout."""
 from __future__ import annotations
 
 import json
@@ -6,12 +6,18 @@ import subprocess
 import sys
 import webbrowser
 from dataclasses import asdict
+from enum import Enum
 
-from pvvx_fleet.xiaomi.cloud import QrLoginPrompt, XiaomiCloud
+from xiaomi_thermo_manager.xiaomi.cloud import QrLoginPrompt, XiaomiCloud
 
 MASK = "***"
-SECRETS_FLAG = "--secrets"
 MACOS = "darwin"
+
+
+class CloudAction(Enum):
+    LOGIN = "login"
+    DEVICES = "devices"
+    LOGOUT = "logout"
 
 
 def open_qr(prompt: QrLoginPrompt) -> None:
@@ -23,17 +29,15 @@ def open_qr(prompt: QrLoginPrompt) -> None:
         webbrowser.open(prompt.image_path.as_uri())
 
 
-def main() -> None:
-    command = sys.argv[1] if len(sys.argv) > 1 else "devices"
-    if command == "login":
+def run_cloud_action(action: CloudAction, show_secrets: bool) -> None:
+    if action == CloudAction.LOGIN:
         XiaomiCloud().login_with_qr(open_qr)
         print("Logged in, session stored in the keyring.")
-    elif command == "logout":
+    elif action == CloudAction.LOGOUT:
         XiaomiCloud.logout()
         print("logged out")
-    elif command == "devices":
+    else:
         devices = XiaomiCloud().ble_devices()
-        show_secrets = SECRETS_FLAG in sys.argv
         for device in devices:
             fields = asdict(device)
             if not show_secrets:
@@ -42,5 +46,3 @@ def main() -> None:
             print(json.dumps(fields))
         if not devices:
             print("no BLE devices in Mi Home account")
-    else:
-        print(__doc__)

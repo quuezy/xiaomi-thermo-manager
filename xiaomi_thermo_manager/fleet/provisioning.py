@@ -5,18 +5,18 @@ import asyncio
 from dataclasses import dataclass
 from pathlib import Path
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.connection import connect, disconnect_quietly
-from pvvx_fleet.bluetooth.gatt import has_service
-from pvvx_fleet.bluetooth.scanning import looks_like_mac, normalize_mac, scan_for_thermometers
-from pvvx_fleet.bluetooth.uuids import PVVX_SERVICE
-from pvvx_fleet.firmware.flashing import FlashOutcome, flash_thermometer
-from pvvx_fleet.fleet.history import EVENT_CONFIG, EVENT_NAME, record_event
-from pvvx_fleet.fleet.registry import remember_name, update_owned_device
-from pvvx_fleet.fleet.settings_file import desired_settings_for
-from pvvx_fleet.pvvx.config import apply_settings
-from pvvx_fleet.pvvx.identity import ble_name_from_cloud, set_name
-from pvvx_fleet.xiaomi.cloud import CloudDevice, XiaomiCloud
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.connection import connect, disconnect_quietly
+from xiaomi_thermo_manager.bluetooth.gatt import has_service
+from xiaomi_thermo_manager.bluetooth.scanning import looks_like_mac, normalize_mac, scan_for_thermometers
+from xiaomi_thermo_manager.bluetooth.uuids import PVVX_SERVICE
+from xiaomi_thermo_manager.firmware.flashing import FlashOutcome, flash_thermometer
+from xiaomi_thermo_manager.fleet.history import EVENT_CONFIG, EVENT_NAME, record_event
+from xiaomi_thermo_manager.fleet.registry import remember_name, update_owned_device
+from xiaomi_thermo_manager.fleet.settings_file import desired_settings_for
+from xiaomi_thermo_manager.pvvx.config import apply_settings
+from xiaomi_thermo_manager.pvvx.identity import ble_name_from_cloud, set_name
+from xiaomi_thermo_manager.xiaomi.cloud import CloudDevice, XiaomiCloud
 
 FLASHED_NAME_PREFIX = "ATC_"
 MAC_SUFFIX_LENGTH = 6

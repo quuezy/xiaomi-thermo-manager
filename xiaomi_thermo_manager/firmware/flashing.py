@@ -10,13 +10,13 @@ import asyncio
 from enum import Enum
 from pathlib import Path
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.connection import connect, disconnect_quietly
-from pvvx_fleet.bluetooth.device_information import DeviceInformation, read_device_information
-from pvvx_fleet.firmware.ota import run_ota
-from pvvx_fleet.firmware.signature import append_xiaomi_signature
-from pvvx_fleet.firmware.telink_image import validate_telink_image
-from pvvx_fleet.fleet.history import (
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.connection import connect, disconnect_quietly
+from xiaomi_thermo_manager.bluetooth.device_information import DeviceInformation, read_device_information
+from xiaomi_thermo_manager.firmware.ota import run_ota
+from xiaomi_thermo_manager.firmware.signature import append_xiaomi_signature
+from xiaomi_thermo_manager.firmware.telink_image import validate_telink_image
+from xiaomi_thermo_manager.fleet.history import (
     EVENT_ACTIVATED,
     EVENT_FLASHED,
     EVENT_LOGGED_IN,
@@ -24,8 +24,8 @@ from pvvx_fleet.fleet.history import (
     finished_stage_one,
     record_event,
 )
-from pvvx_fleet.paths import SIGNED_ORIGINAL_FIRMWARE, XIAOMI_SIGNATURE_BLOCK
-from pvvx_fleet.xiaomi.mi_auth import MiAuthSession
+from xiaomi_thermo_manager.paths import SIGNED_ORIGINAL_FIRMWARE, XIAOMI_SIGNATURE_BLOCK
+from xiaomi_thermo_manager.xiaomi.mi_auth import MiAuthSession
 
 STOCK_THERMOMETER_NAME = "LYWSD03MMC"
 SIGNED_STOCK_FIRMWARE_PREFIX = "2.1.1_"

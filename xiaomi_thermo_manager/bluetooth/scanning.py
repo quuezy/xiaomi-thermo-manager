@@ -8,7 +8,7 @@ from bleak import BleakScanner
 from bleak.backends.device import BLEDevice
 from bleak.backends.scanner import AdvertisementData
 
-from pvvx_fleet.bluetooth.uuids import (
+from xiaomi_thermo_manager.bluetooth.uuids import (
     BTHOME_ADVERT_SERVICE,
     ENVIRONMENTAL_SENSING_ADVERT_SERVICE,
     XIAOMI_ADVERT_SERVICE,

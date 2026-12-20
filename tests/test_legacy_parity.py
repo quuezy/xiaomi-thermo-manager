@@ -16,8 +16,8 @@ from typing import cast
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 
-from pvvx_fleet.bluetooth.scanning import mac_from_xiaomi_advert
-from pvvx_fleet.bluetooth.uuids import (
+from xiaomi_thermo_manager.bluetooth.scanning import mac_from_xiaomi_advert
+from xiaomi_thermo_manager.bluetooth.uuids import (
     MI_AUTH_CONTROL_CHARACTERISTIC,
     MI_AUTH_DATA_CHARACTERISTIC,
     MI_CONNECTION_SPEED_CHARACTERISTIC,
@@ -27,18 +27,18 @@ from pvvx_fleet.bluetooth.uuids import (
     TELINK_OTA_CHARACTERISTIC,
     TELINK_OTA_SERVICE,
 )
-from pvvx_fleet.fleet.registry import OwnedDevice
-from pvvx_fleet.fleet.selection import select_by_name
-from pvvx_fleet.firmware.ota import run_ota
-from pvvx_fleet.firmware.signature import append_xiaomi_signature
-from pvvx_fleet.firmware.telink_image import crc16_modbus
-from pvvx_fleet.paths import PVVX_FIRMWARE, XIAOMI_SIGNATURE_BLOCK
-from pvvx_fleet.pvvx.bthome import parse_bthome
-from pvvx_fleet.pvvx.config import DesiredSettings, DeviceConfig, apply_settings
-from pvvx_fleet.pvvx.display import build_show_number_command
-from pvvx_fleet.pvvx.identity import ble_name_from_cloud
-from pvvx_fleet.xiaomi.cloud import encrypt_request, rc4_drop1024, request_signature
-from pvvx_fleet.xiaomi.mi_auth import MiAuthSession
+from xiaomi_thermo_manager.fleet.registry import OwnedDevice
+from xiaomi_thermo_manager.fleet.selection import select_by_name
+from xiaomi_thermo_manager.firmware.ota import run_ota
+from xiaomi_thermo_manager.firmware.signature import append_xiaomi_signature
+from xiaomi_thermo_manager.firmware.telink_image import crc16_modbus
+from xiaomi_thermo_manager.paths import PVVX_FIRMWARE, XIAOMI_SIGNATURE_BLOCK
+from xiaomi_thermo_manager.pvvx.bthome import parse_bthome
+from xiaomi_thermo_manager.pvvx.config import DesiredSettings, DeviceConfig, apply_settings
+from xiaomi_thermo_manager.pvvx.display import build_show_number_command
+from xiaomi_thermo_manager.pvvx.identity import ble_name_from_cloud
+from xiaomi_thermo_manager.xiaomi.cloud import encrypt_request, rc4_drop1024, request_signature
+from xiaomi_thermo_manager.xiaomi.mi_auth import MiAuthSession
 from tests.support.fake_gatt import FakeGattClient, Notification, make_services
 from tests.support.mi_device import MiDeviceSimulator
 

@@ -18,13 +18,12 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import cast
 
-import keyring
-import keyring.errors
 import requests
 
-from pvvx_fleet.paths import CLOUD_DEVICE_CACHE
+from xiaomi_thermo_manager.secret_store import SERVICE_PREFIX, delete_secret, read_secret, write_secret
+from xiaomi_thermo_manager.paths import CLOUD_DEVICE_CACHE
 
-KEYRING_SERVICE = "xiaomi-thermo-pvvx"
+KEYRING_SERVICE = SERVICE_PREFIX
 KEYRING_SESSION_ENTRY = "xiaomi-session"
 REGIONS = ["de", "cn", "us", "ru", "tw", "sg", "in", "i2"]
 CHINA_REGION = "cn"
@@ -169,21 +168,18 @@ class XiaomiCloud:
 
     # --- session in the keyring ----------------------------------------------------------
     def load_session(self) -> bool:
-        stored = keyring.get_password(KEYRING_SERVICE, KEYRING_SESSION_ENTRY)
+        stored = read_secret(KEYRING_SERVICE, KEYRING_SESSION_ENTRY)
         if not stored:
             return False
         self.session = cast(dict[str, str], json.loads(stored))
         return True
 
     def save_session(self) -> None:
-        keyring.set_password(KEYRING_SERVICE, KEYRING_SESSION_ENTRY, json.dumps(self.session))
+        write_secret(KEYRING_SERVICE, KEYRING_SESSION_ENTRY, json.dumps(self.session))
 
     @staticmethod
     def logout() -> None:
-        try:
-            keyring.delete_password(KEYRING_SERVICE, KEYRING_SESSION_ENTRY)
-        except keyring.errors.PasswordDeleteError:
-            pass
+        delete_secret(KEYRING_SERVICE, KEYRING_SESSION_ENTRY)
 
     # --- QR login ---------------------------------------------------------------------------------
     def login_with_qr(self, show_qr: Callable[[QrLoginPrompt], None],

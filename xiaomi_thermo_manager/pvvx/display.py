@@ -4,9 +4,9 @@ from __future__ import annotations
 import asyncio
 import struct
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.gatt import GattClient
-from pvvx_fleet.pvvx.commands import Command, command_only, send_command
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient
+from xiaomi_thermo_manager.pvvx.commands import Command, command_only, send_command
 
 SHOW_UNTIL_CLEARED = 0xFFFF
 CLEAR_DISPLAY_NUMBER = 0

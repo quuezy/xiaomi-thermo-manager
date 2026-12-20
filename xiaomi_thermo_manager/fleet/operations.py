@@ -7,16 +7,16 @@ from enum import Enum
 
 from bleak import BleakClient
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.connection import connect, disconnect_quietly
-from pvvx_fleet.bluetooth.device_information import DeviceInformation, read_device_information
-from pvvx_fleet.bluetooth.scanning import scan_for_thermometers
-from pvvx_fleet.host_system import HostSystem, current_host_system
-from pvvx_fleet.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, is_owned, load_owned_devices, remember_firmware
-from pvvx_fleet.fleet.selection import select_by_name
-from pvvx_fleet.pvvx.commands import Command, command_only, send_command
-from pvvx_fleet.pvvx.config import read_config
-from pvvx_fleet.pvvx.pin import PinStatus, PinVault
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.connection import connect, disconnect_quietly
+from xiaomi_thermo_manager.bluetooth.device_information import DeviceInformation, read_device_information
+from xiaomi_thermo_manager.bluetooth.scanning import scan_for_thermometers
+from xiaomi_thermo_manager.host_system import HostSystem, current_host_system
+from xiaomi_thermo_manager.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, is_owned, load_owned_devices, remember_firmware
+from xiaomi_thermo_manager.fleet.selection import select_by_name
+from xiaomi_thermo_manager.pvvx.commands import Command, command_only, send_command
+from xiaomi_thermo_manager.pvvx.config import read_config
+from xiaomi_thermo_manager.pvvx.pin import PinStatus, PinVault
 
 OPERATION_CONNECT_ATTEMPTS = 2
 PAIRING_WAIT_SECONDS = 90.0

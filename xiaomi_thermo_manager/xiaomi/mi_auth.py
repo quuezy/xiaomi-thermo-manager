@@ -26,9 +26,9 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.ciphers.aead import AESCCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.gatt import GattClient, write_characteristic
-from pvvx_fleet.bluetooth.uuids import MI_AUTH_CONTROL_CHARACTERISTIC, MI_AUTH_DATA_CHARACTERISTIC
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.gatt import GattClient, write_characteristic
+from xiaomi_thermo_manager.bluetooth.uuids import MI_AUTH_CONTROL_CHARACTERISTIC, MI_AUTH_DATA_CHARACTERISTIC
 
 # --- control characteristic opcodes (hex) -------------------------------------------
 REQUEST_REGISTRATION = "a2000000"

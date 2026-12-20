@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from pvvx_fleet.fleet.registry import OwnedDevice
+from xiaomi_thermo_manager.fleet.registry import OwnedDevice
 
 NAME_LIST_SEPARATOR = ","
 

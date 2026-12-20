@@ -5,7 +5,7 @@ import json
 import time
 from typing import cast
 
-from pvvx_fleet.paths import HISTORY_FILE
+from xiaomi_thermo_manager.paths import HISTORY_FILE
 
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 EVENT_STAGE1_DONE = "stage1_0159c"

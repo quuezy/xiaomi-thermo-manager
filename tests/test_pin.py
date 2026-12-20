@@ -6,8 +6,8 @@ import keyring
 import pytest
 from keyring.backend import KeyringBackend
 
-from pvvx_fleet.pvvx import pin as pin_code
-from pvvx_fleet.pvvx.pin import (
+from xiaomi_thermo_manager.pvvx import pin as pin_code
+from xiaomi_thermo_manager.pvvx.pin import (
     DISABLED_PIN,
     PinStatus,
     PinVault,

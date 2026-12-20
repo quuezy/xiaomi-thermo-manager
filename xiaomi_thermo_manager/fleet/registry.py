@@ -5,7 +5,7 @@ import json
 from dataclasses import dataclass
 from typing import cast
 
-from pvvx_fleet.paths import OWNED_DEVICES_FILE
+from xiaomi_thermo_manager.paths import OWNED_DEVICES_FILE
 
 FIELD_NAME = "name"
 FIELD_MAC = "mac"

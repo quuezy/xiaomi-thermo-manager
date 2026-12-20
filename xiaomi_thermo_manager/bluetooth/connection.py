@@ -4,8 +4,8 @@ import asyncio
 
 from bleak import BleakClient, BleakScanner
 
-from pvvx_fleet.activity_log import log
-from pvvx_fleet.bluetooth.scanning import seen_devices
+from xiaomi_thermo_manager.activity_log import log
+from xiaomi_thermo_manager.bluetooth.scanning import seen_devices
 
 DEFAULT_CONNECT_ATTEMPTS = 4
 DISCOVERY_TIMEOUT_SECONDS = 30.0

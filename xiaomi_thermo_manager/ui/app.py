@@ -1,4 +1,4 @@
-"""Full-screen terminal app for the user's pvvx thermometers (EN/PL).
+"""Xiaomi Thermo Manager: full-screen terminal app for the user's pvvx thermometers (EN/PL).
 
 macOS: run it in Terminal.app, which holds the Bluetooth permission (menu.command does that on double-click).
 Works on macOS, Linux (BlueZ) and Windows 10+ (bleak backends).
@@ -24,29 +24,29 @@ from textual.app import App, ComposeResult
 from textual.binding import Binding
 from textual.widgets import DataTable, Header, RichLog, Static
 
-from pvvx_fleet.activity_log import TIMESTAMP_FORMAT, set_log_sink
-from pvvx_fleet.bluetooth.scanning import scan_result_from, seen_devices
-from pvvx_fleet.bluetooth.uuids import BTHOME_ADVERT_SERVICE
-from pvvx_fleet.fleet.history import EVENT_CONFIG, EVENT_NAME, EVENT_PIN, record_event
-from pvvx_fleet.fleet.operations import Target, is_pin_protected, run_on_each
-from pvvx_fleet.fleet.provisioning import ProvisioningRequest, provision_new_thermometers
-from pvvx_fleet.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, OwnedDevice, is_owned, load_owned_devices, remember_name
-from pvvx_fleet.fleet.settings_file import (
+from xiaomi_thermo_manager.activity_log import TIMESTAMP_FORMAT, set_log_sink
+from xiaomi_thermo_manager.bluetooth.scanning import scan_result_from, seen_devices
+from xiaomi_thermo_manager.bluetooth.uuids import BTHOME_ADVERT_SERVICE
+from xiaomi_thermo_manager.fleet.history import EVENT_CONFIG, EVENT_NAME, EVENT_PIN, record_event
+from xiaomi_thermo_manager.fleet.operations import Target, is_pin_protected, run_on_each
+from xiaomi_thermo_manager.fleet.provisioning import ProvisioningRequest, provision_new_thermometers
+from xiaomi_thermo_manager.fleet.registry import FIRMWARE_PVVX, FIRMWARE_XIAOMI, OwnedDevice, is_owned, load_owned_devices, remember_name
+from xiaomi_thermo_manager.fleet.settings_file import (
     desired_settings_for,
     load_settings_document,
     per_device_overrides,
     save_settings_document,
     store_settings,
 )
-from pvvx_fleet.host_system import current_host_system
-from pvvx_fleet.paths import LAUNCHER_SCRIPT, PVVX_FIRMWARE, SMOKE_TEST_REPORT
-from pvvx_fleet.pvvx.bthome import parse_bthome
-from pvvx_fleet.pvvx.config import apply_settings, read_config
-from pvvx_fleet.pvvx.display import SHOW_UNTIL_CLEARED, clear_number, show_number
-from pvvx_fleet.pvvx.identity import set_name
-from pvvx_fleet.pvvx.pin import DISABLED_PIN, PinVault, SetPinOutcome, change_pin_on_device, generate_pin
-from pvvx_fleet.ui.i18n import TRANSLATIONS, load_language, save_language
-from pvvx_fleet.ui.screens import (
+from xiaomi_thermo_manager.host_system import current_host_system
+from xiaomi_thermo_manager.paths import LAUNCHER_SCRIPT, PVVX_FIRMWARE, SMOKE_TEST_REPORT
+from xiaomi_thermo_manager.pvvx.bthome import parse_bthome
+from xiaomi_thermo_manager.pvvx.config import apply_settings, read_config
+from xiaomi_thermo_manager.pvvx.display import SHOW_UNTIL_CLEARED, clear_number, show_number
+from xiaomi_thermo_manager.pvvx.identity import set_name
+from xiaomi_thermo_manager.pvvx.pin import DISABLED_PIN, PinVault, SetPinOutcome, change_pin_on_device, generate_pin
+from xiaomi_thermo_manager.ui.i18n import TRANSLATIONS, load_language, save_language
+from xiaomi_thermo_manager.ui.screens import (
     ConfirmScreen,
     NameRow,
     NamesScreen,
@@ -57,7 +57,7 @@ from pvvx_fleet.ui.screens import (
     SettingsScreen,
     pin_cell,
 )
-from pvvx_fleet.xiaomi.cloud import QrLoginPrompt, XiaomiCloud
+from xiaomi_thermo_manager.xiaomi.cloud import QrLoginPrompt, XiaomiCloud
 
 COLUMNS = ("sel", "name", "temp", "hum", "batt", "rssi", "hw", "fw", "ver", "pin", "mac", "seen")
 FRESH_READING_SECONDS = 120

@@ -10,8 +10,8 @@ from textual.containers import Grid, Horizontal, Vertical, VerticalScroll
 from textual.screen import ModalScreen
 from textual.widgets import Button, Input, Label, Select, Static, Switch
 
-from pvvx_fleet.pvvx.identity import MAX_NAME_BYTES, NAME_ENCODING
-from pvvx_fleet.pvvx.pin import DISABLED_PIN, PIN_DIGIT_COUNT, PinStatus, PinVault, format_pin, parse_pin
+from xiaomi_thermo_manager.pvvx.identity import MAX_NAME_BYTES, NAME_ENCODING
+from xiaomi_thermo_manager.pvvx.pin import DISABLED_PIN, PIN_DIGIT_COUNT, PinStatus, PinVault, format_pin, parse_pin
 
 Translations = dict[str, str]
 
